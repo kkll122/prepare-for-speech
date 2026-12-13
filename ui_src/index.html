@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prepare for Speech</title>
+  <style>
+    :root {
+      --bg-1: var(--color-background-primary, #f3f6fb);
+      --bg-2: var(--color-background-secondary, rgba(255, 255, 255, 0.94));
+      --bg-solid: #ffffff;
+      --bg-3: var(--color-background-tertiary, #f1f5f9);
+      --bg-well: #eaeff6;
+      --hover-soft: rgba(15, 23, 42, 0.055);
+      --fg-1: var(--color-text-primary, #0f172a);
+      --fg-2: var(--color-text-secondary, #475569);
+      --fg-3: var(--color-text-tertiary, #64748b);
+      --bd-1: var(--color-border-primary, rgba(15, 23, 42, 0.13));
+      --bd-2: var(--color-border-secondary, rgba(15, 23, 42, 0.075));
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --accent-ring: rgba(37, 99, 235, 0.18);
+      --ai-bg: linear-gradient(135deg, #1e293b 0%, #312e81 100%);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.11);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.11);
+      --err: #dc2626;
+      --err-soft: rgba(220, 38, 38, 0.10);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 10px 26px -14px rgba(15, 23, 42, 0.11);
+      --shadow-modal: 0 28px 70px -16px rgba(15, 23, 42, 0.36);
+      --font: var(--font-sans, "Inter", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif);
+      --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+      --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg-1: var(--color-background-primary, #090e1a);
+        --bg-2: var(--color-background-secondary, rgba(15, 23, 42, 0.90));
+        --bg-solid: #111827;
+        --bg-3: var(--color-background-tertiary, #172033);
+        --bg-well: #0d1424;
+        --hover-soft: rgba(148, 163, 184, 0.14);
+        --fg-1: var(--color-text-primary, #f1f5f9);
+        --fg-2: var(--color-text-secondary, #cbd5e1);
+        --fg-3: var(--color-text-tertiary, #94a3b8);
+        --bd-1: var(--color-border-primary, rgba(148, 163, 184, 0.22));
+        --bd-2: var(--color-border-secondary, rgba(148, 163, 184, 0.12));
+        --accent: #38bdf8;
+        --accent-hover: #0ea5e9;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --accent-ring: rgba(56, 189, 248, 0.22);
+        --ai-bg: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+        --ok: #34d399;
+        --ok-soft: rgba(52, 211, 153, 0.14);
+        --warn: #fbbf24;
+        --warn-soft: rgba(251, 191, 36, 0.14);
+        --err: #f87171;
+        --err-soft: rgba(248, 113, 113, 0.14);
+        --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+        --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      }
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-1: var(--color-background-primary, #090e1a);
+      --bg-2: var(--color-background-secondary, rgba(15, 23, 42, 0.90));
+      --bg-solid: #111827;
+      --bg-3: var(--color-background-tertiary, #172033);
+      --bg-well: #0d1424;
+      --hover-soft: rgba(148, 163, 184, 0.14);
+      --fg-1: var(--color-text-primary, #f1f5f9);
+      --fg-2: var(--color-text-secondary, #cbd5e1);
+      --fg-3: var(--color-text-tertiary, #94a3b8);
+      --bd-1: var(--color-border-primary, rgba(148, 163, 184, 0.22));
+      --bd-2: var(--color-border-secondary, rgba(148, 163, 184, 0.12));
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-ring: rgba(56, 189, 248, 0.22);
+      --ai-bg: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --err: #f87171;
+      --err-soft: rgba(248, 113, 113, 0.14);
+      --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+      --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+    * { box-sizing: border-box; }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.28); border-radius: 999px; }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.46); }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow-x: hidden;
+      background-color: var(--bg-1);
+      background-image:
+        radial-gradient(ellipse 65% 40% at 8% 0%, rgba(37, 99, 235, 0.065), transparent 60%),
+        radial-gradient(ellipse 55% 38% at 92% 0%, rgba(6, 182, 212, 0.055), transparent 58%);
+      background-attachment: fixed;
+      color: var(--fg-1);
+      font-family: var(--font); font-size: 13px; line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app-shell { display: flex; flex-direction: column; min-height: 100vh; padding: 10px 12px; gap: 9px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      background: var(--bg-2); backdrop-filter: blur(12px);
+      border: 1px solid var(--bd-2); border-radius: 13px; padding: 8px 12px;
+      box-shadow: var(--shadow-card);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 700; font-size: 14px; letter-spacing: -0.02em; margin-right: auto;
+    }
+    .brand-mark {
+      width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+      background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.30);
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid transparent; letter-spacing: 0.01em;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.ok::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block;
+    }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.err { background: var(--err-soft); color: var(--err); }
+    button, select, input[type="text"], input[type="number"], textarea {
+      font: inherit; color: var(--fg-1); background: var(--bg-solid);
+      border: 1px solid var(--bd-1); border-radius: 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    select:focus, input[type="text"]:focus, input[type="number"]:focus, textarea:focus {
+      outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+    select {
+      appearance: none; -webkit-appearance: none;
+      background-image: var(--chevron); background-repeat: no-repeat; background-position: right 8px center;
+      padding: 5px 26px 5px 9px; font-size: 12px; cursor: pointer;
+    }
+    input[type="text"], input[type="number"] { padding: 5px 9px; font-size: 12px; }
+    button {
+      padding: 5px 11px; cursor: pointer; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+    }
+    button:hover:not(:disabled) {
+      border-color: var(--accent); color: var(--accent); background: var(--bg-3);
+    }
+    button:active:not(:disabled) { transform: translateY(0.5px); }
+    button.primary {
+      background: linear-gradient(180deg, #2b6ef2 0%, #2059d6 100%);
+      color: #ffffff; border-color: #2059d6;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    button.primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff; border-color: #1d4ed8;
+    }
+    button.polish {
+      background: var(--ai-bg); color: #ffffff; border-color: transparent;
+      box-shadow: 0 2px 8px rgba(30, 41, 59, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    button.polish:hover:not(:disabled) { opacity: 0.93; color: #ffffff; border-color: transparent; }
+    button.icon-btn { padding: 5px 8px; min-width: 30px; justify-content: center; color: var(--fg-2); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
+    .card {
+      background: var(--bg-2); backdrop-filter: blur(10px);
+      border: 1px solid var(--bd-2); border-radius: 14px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 9px;
+      box-shadow: var(--shadow-card);
+    }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+    .card-title {
+      font-weight: 700; font-size: 13px; letter-spacing: -0.01em;
+      color: var(--fg-1); display: flex; align-items: center; gap: 6px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .field-pair { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .grow { flex: 1; min-width: 140px; }
+    .slide-stage {
+      width: 100%; aspect-ratio: 16 / 9; max-height: 44vh;
+      background: radial-gradient(circle at 50% 35%, #162033 0%, #0b1120 100%);
+      border-radius: 10px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; position: relative;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 6px 18px -10px rgba(15, 23, 42, 0.35);
+    }
+    .deck-split, .deck-visual, .deck-scripts, .lower-grid {
+      display: flex; flex-direction: column; gap: 9px; min-width: 0;
+    }
+    .lower-grid { gap: 10px; }
+    @media (min-width: 1120px) {
+      .app-shell { padding: 10px 18px; gap: 9px; }
+      .deck-split { display: grid; grid-template-columns: minmax(410px, 42%) 1fr; gap: 14px; align-items: start; }
+      .lower-grid { display: grid; grid-template-columns: minmax(410px, 42%) 1fr; gap: 10px; align-items: start; }
+      .slide-stage { max-height: 36vh; }
+      .modal-card { max-width: 680px; }
+    }
+    .slide-stage img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .slide-empty { color: #cbd5e1; padding: 14px; text-align: center; font-size: 12px; }
+    .preset-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      padding: 6px 10px; border-radius: 10px; background: var(--bg-3);
+      border: 1px solid var(--bd-2);
+    }
+    .seg, .mode-pill {
+      display: inline-flex; flex-shrink: 0; padding: 2px; gap: 2px;
+      background: var(--bg-well); border: 1px solid var(--bd-2); border-radius: 9px;
+    }
+    .seg button, .mode-pill button {
+      border: 0; border-radius: 7px; padding: 3px 10px; font-size: 11.5px;
+      background: transparent; color: var(--fg-2); box-shadow: none;
+    }
+    .mode-pill button { padding: 2px 8px; font-size: 11px; }
+    .seg button:hover:not(:disabled), .mode-pill button:hover:not(:disabled) {
+      color: var(--fg-1); background: var(--hover-soft);
+    }
+    .seg button.active, .mode-pill button.active {
+      background: var(--bg-solid); color: var(--fg-1); font-weight: 700;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+    .trans-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      padding-top: 2px;
+    }
+    .editors { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 760px) { .editors { grid-template-columns: 1fr 1fr; } }
+    .ed-box { display: flex; flex-direction: column; gap: 5px; }
+    .ed-label {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px;
+      font-size: 11.5px; font-weight: 600; color: var(--fg-2);
+    }
+    textarea.script {
+      width: 100%; min-height: 124px; resize: vertical; padding: 10px 11px;
+      font-size: 12.5px; line-height: 1.6; background: var(--bg-3);
+      border: 1px solid var(--bd-2); border-radius: 10px;
+    }
+    .tts-box {
+      background: var(--bg-3); border: 1px solid var(--bd-2);
+      border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+    }
+    audio { width: 100%; height: 34px; border-radius: 8px; }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 4px; padding: 3px;
+      background: var(--bg-well); border-radius: 10px; border: 1px solid var(--bd-2);
+    }
+    .tabs button {
+      border: 1px solid transparent; background: transparent; color: var(--fg-2);
+      padding: 4px 10px; border-radius: 7px; font-size: 11.5px; box-shadow: none;
+    }
+    .tabs button:hover:not(:disabled) { color: var(--fg-1); background: var(--hover-soft); }
+    .tabs button.active {
+      background: var(--bg-solid); color: var(--accent); border-color: var(--bd-2);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10); font-weight: 700;
+    }
+    .vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 7px; }
+    .v-item {
+      border: 1px solid var(--bd-2); border-radius: 10px; padding: 8px 10px; background: var(--bg-3);
+      display: flex; flex-direction: column; gap: 4px;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .v-item:hover { border-color: var(--bd-1); }
+    .v-item.mastered { opacity: 0.52; }
+    .v-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .v-term { font-weight: 700; font-size: 12.5px; letter-spacing: -0.01em; }
+    .v-ipa { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+    .v-zh { font-size: 12px; color: var(--fg-2); }
+    .v-meta { font-size: 11px; color: var(--fg-3); }
+    .v-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+    .v-actions button { padding: 2px 7px; font-size: 11px; border-radius: 6px; }
+    .drawer {
+      border: 1px solid var(--bd-1); background: var(--bg-2); backdrop-filter: blur(12px);
+      border-radius: 14px; padding: 12px 14px; display: none; flex-direction: column; gap: 9px;
+      box-shadow: var(--shadow-card);
+    }
+    .drawer.open { display: flex; }
+    .status-line {
+      font-size: 11.5px; color: var(--fg-2); min-height: 20px;
+      display: flex; align-items: center; gap: 6px; padding: 0 4px;
+    }
+    .status-line::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fg-3); flex-shrink: 0; opacity: 0.55;
+    }
+    .status-line.ok { color: var(--ok); }
+    .status-line.ok::before { background: var(--ok); opacity: 1; }
+    .status-line.err { color: var(--err); }
+    .status-line.err::before { background: var(--err); opacity: 1; }
+    .status-line.warn { color: var(--warn); }
+    .status-line.warn::before { background: var(--warn); opacity: 1; }
+    .mono { font-family: var(--mono); font-size: 11px; }
+    .small-num { width: 48px; text-align: center; }
+    details summary {
+      cursor: pointer; font-size: 11.5px; color: var(--fg-2); font-weight: 600;
+      padding: 2px 0; user-select: none;
+    }
+    details summary:hover { color: var(--accent); }
+    pre.raw-box {
+      margin: 5px 0 0; padding: 9px 10px; background: var(--bg-3); border: 1px solid var(--bd-2);
+      border-radius: 8px; font-family: var(--mono); font-size: 11px; max-height: 118px; overflow: auto; white-space: pre-wrap;
+    }
+    .en-tap-view {
+      width: 100%; min-height: 124px; max-height: 260px; overflow-y: auto;
+      padding: 7px 8px; border: 1px solid var(--bd-2); border-radius: 10px;
+      background: var(--bg-3); font-size: 13px; line-height: 1.62; white-space: normal;
+      user-select: text; display: flex; flex-direction: column; gap: 3px;
+    }
+    .word-tok {
+      cursor: pointer; border-radius: 4px; padding: 0 2px;
+    }
+    .word-tok:hover { background: var(--accent-soft); color: var(--accent); }
+    .word-tok.in-unfamiliar {
+      background: rgba(245, 158, 11, 0.18); border-bottom: 1.5px solid #d97706;
+      color: var(--fg-1); font-weight: 600;
+    }
+    .word-tok.in-unfamiliar-understood {
+      background: var(--ok-soft); border-bottom: 1.5px dashed var(--ok);
+    }
+    .quick-word-card {
+      border: 1px solid var(--bd-2); border-left: 3px solid var(--accent);
+      background: var(--bg-solid); border-radius: 10px;
+      padding: 9px 11px; display: none; flex-direction: column; gap: 5px; margin-top: 3px;
+      box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.14);
+    }
+    .quick-word-card.open { display: flex; }
+    .v-exp { font-size: 11.5px; color: var(--fg-1); background: var(--bg-3); border-radius: 7px; padding: 5px 8px; }
+    .kbd-hint { font-size: 10.5px; color: var(--fg-3); letter-spacing: 0.01em; }
+    .kbd-hint code {
+      font-family: var(--mono); font-size: 10px; padding: 1px 4px; border-radius: 4px;
+      background: var(--bg-well); border: 1px solid var(--bd-2); color: var(--fg-2);
+    }
+    .en-block {
+      display: flex; align-items: baseline; gap: 7px;
+      padding: 4px 7px; border-radius: 7px;
+      border-left: 2.5px solid transparent;
+      background: transparent;
+      cursor: pointer;
+    }
+    .en-block:hover { background: rgba(15, 23, 42, 0.035); }
+    .en-block.active { background: var(--accent-soft); border-left-color: var(--accent); }
+    .en-block.familiar { border-left-color: var(--ok); background: var(--ok-soft); }
+    .en-block.familiar.active { background: rgba(5, 150, 105, 0.16); border-left-color: var(--ok); }
+    .en-block-idx {
+      flex: 0 0 16px; text-align: right; font-size: 10px; line-height: 1.4;
+      color: var(--fg-3); opacity: 0.6; font-variant-numeric: tabular-nums; user-select: none;
+    }
+    .en-block.active .en-block-idx { color: var(--accent); opacity: 1; font-weight: 700; }
+    .en-block.familiar .en-block-idx { color: var(--ok); opacity: 1; font-weight: 700; }
+    .en-block-body { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+    .en-block-acts { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+    .en-block-play, .en-block-fam {
+      flex: 0 0 auto; border: 0; background: transparent; box-shadow: none;
+      padding: 1px 4px; font-size: 11px; line-height: 1;
+      opacity: 0; color: var(--fg-2); border-radius: 5px;
+      transition: opacity 0.12s ease, color 0.12s ease;
+    }
+    .en-block:hover .en-block-play, .en-block.active .en-block-play,
+    .en-block:hover .en-block-fam, .en-block.active .en-block-fam,
+    .en-block.familiar .en-block-fam { opacity: 0.85; }
+    .en-block.familiar .en-block-fam { color: var(--ok); }
+    .en-block-play:hover, .en-block-fam:hover { opacity: 1 !important; color: var(--accent); background: transparent; }
+    .pdf-result-box {
+      display: none; flex-direction: column; gap: 6px;
+      padding: 9px 11px; border-radius: 10px; background: var(--bg-3);
+      border: 1px solid var(--bd-2); font-size: 11.5px;
+    }
+    .pdf-result-box.open { display: flex; }
+    .adv-toggle-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 11px; border-radius: 10px; background: var(--bg-3);
+      border: 1px solid var(--bd-2); font-size: 12px; font-weight: 600;
+    }
+    .adv-panel {
+      display: none; flex-direction: column; gap: 8px;
+      padding: 10px; border-radius: 10px; background: var(--bg-solid);
+      border: 1px solid var(--bd-1);
+    }
+    .adv-panel.open { display: flex; }
+    .adv-group {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 8px 10px; border-radius: 9px; background: var(--bg-3);
+      border: 1px solid var(--bd-2);
+    }
+    .adv-group-title { font-size: 11.5px; font-weight: 700; color: var(--fg-1); }
+    .probe-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 6px; margin-top: 4px;
+    }
+    .probe-pill {
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 6px 8px; border-radius: 8px; background: var(--bg-solid);
+      border: 1px solid var(--bd-2); font-size: 11px;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 95;
+      background: rgba(9, 14, 26, 0.52); backdrop-filter: blur(7px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 480px; max-height: 82vh;
+      display: flex; flex-direction: column;
+      background: var(--bg-solid); border: 1px solid var(--bd-1);
+      border-radius: 16px; box-shadow: var(--shadow-modal);
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 11px 15px; background: var(--bg-3); border-bottom: 1px solid var(--bd-2);
+      font-weight: 700; font-size: 13.5px; letter-spacing: -0.01em;
+    }
+    .modal-body {
+      padding: 12px 15px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .modal-foot {
+      padding: 10px 15px; background: var(--bg-3); border-top: 1px solid var(--bd-2);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .guide-summary { font-size: 12px; color: var(--fg-2); line-height: 1.5; }
+    .guide-opt {
+      border: 1px solid var(--bd-2); border-radius: 10px; padding: 9px 11px;
+      background: var(--bg-3); display: flex; flex-direction: column; gap: 5px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .guide-opt:hover { border-color: var(--bd-1); }
+    .guide-opt.ready { border-left: 3px solid var(--ok); background: var(--bg-solid); }
+    .guide-opt-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .guide-opt-title { font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
+    .guide-cmd {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 8px; border-radius: 7px; background: #0f172a; color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-family: var(--mono); font-size: 11px; word-break: break-all;
+    }
+    .guide-cmd button { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border-color: rgba(255, 255, 255, 0.16); box-shadow: none; }
+    .guide-cmd button:hover:not(:disabled) { background: rgba(56, 189, 248, 0.22); color: #ffffff; border-color: #38bdf8; }
+    .slot-sec {
+      border: 1px solid var(--bd-2); border-radius: 11px; padding: 9px 10px;
+      background: var(--bg-3); display: flex; flex-direction: column; gap: 6px;
+    }
+    .slot-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 6px 9px; border-radius: 8px; background: var(--bg-solid); border: 1px solid var(--bd-2);
+      font-size: 12px;
+    }
+    #ttsBadge { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appRoot">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round">
+            <line x1="6" y1="8" x2="6" y2="16"></line>
+            <line x1="12" y1="4" x2="12" y2="20"></line>
+            <line x1="18" y1="9" x2="18" y2="15"></line>
+          </svg>
+        </span>
+        <span>Prepare for Speech</span>
+        <span class="badge" id="modeBadge">Connecting...</span>
+      </div>
+      <select id="deckSelect" title="切换已导入 PPT 项目" style="max-width:190px;"></select>
+      <button id="btnToggleImport" class="primary">+ 导入 PPTX</button>
+      <button id="btnToggleExport" title="导出纯演讲打印稿或分页对照练习稿 PDF">导出 PDF</button>
+      <button id="btnTogglePlugins" title="查看并切换 5 类插件与热模型状态">插件中心</button>
+      <button id="btnToggleSettings">配置 / DIY</button>
+      <button id="btnThemeToggle" class="icon-btn" title="切换浅色 / 深色主题">◐</button>
+      <button id="btnRefresh" class="icon-btn" title="同步最新状态">↻</button>
+    </div>
+
+    <div class="drawer" id="exportDrawer">
+      <div class="card-head">
+        <span class="card-title">导出打印稿 PDF</span>
+        <button id="btnCloseExport">收起</button>
+      </div>
+      <div class="row">
+        <label style="font-size:12px;font-weight:600;">打印稿版式：</label>
+        <select id="pdfModeSelect" class="grow">
+          <option value="bilingual_handout">分页双语对照练习稿 PDF（A4 横版 · 左图/对照语种 + 右主讲语种）</option>
+          <option value="single_lang">单语纯演讲打印稿 PDF（A4 竖版 · _____ PAGE XX _____ 区分）</option>
+        </select>
+      </div>
+      <div class="row" id="pdfLangRow">
+        <label class="v-meta" style="font-weight:600;">主讲/导出语种：</label>
+        <select id="pdfPrimaryLangSelect" style="min-width:155px;"></select>
+        <span id="pdfCompanionWrap" style="display:inline-flex;align-items:center;gap:5px;">
+          <label class="v-meta" style="font-weight:600;">对照语种：</label>
+          <select id="pdfCompanionLangSelect" style="min-width:155px;"></select>
+          <button id="btnSwapPdfLangs" type="button" title="互换主讲与对照语种">⇄ 互换</button>
+        </span>
+      </div>
+      <div class="row">
+        <input id="pdfSlideRange" type="text" style="width:165px;" placeholder="页码范围（留空=全部，如 1-6,9）" />
+        <input id="pdfOutputPath" type="text" class="grow" placeholder="输出路径（留空则自动保存到 exports 目录）" />
+      </div>
+      <div class="row">
+        <label class="v-meta"><input type="checkbox" id="chkPdfUnfamiliar" checked /> 粗体标注「陌生词库」词汇</label>
+        <label class="v-meta"><input type="checkbox" id="chkPdfAdvVocab" checked /> 粗体标注高级/专业词汇</label>
+        <label class="v-meta"><input type="checkbox" id="chkPdfMath" checked /> 突出底纹显示数学/参数最小单元</label>
+        <label class="v-meta"><input type="checkbox" id="chkPdfAutoTrans" /> 缺稿页自动调用当前翻译模型卡补全</label>
+        <label class="v-meta"><input type="checkbox" id="chkPdfAppendix" /> 附陌生词速查表（单语稿）</label>
+      </div>
+      <div class="row">
+        <button id="btnDoExportPdf" class="primary">🖨️ 生成打印稿 PDF</button>
+      </div>
+      <div id="pdfResultBox" class="pdf-result-box"></div>
+    </div>
+
+    <div class="drawer" id="importDrawer">
+      <div class="card-head">
+        <span class="card-title">导入 PPTX（只读原文件）</span>
+        <button id="btnCloseImport">收起</button>
+      </div>
+      <div class="row">
+        <input id="pptxPathInput" type="text" class="grow" placeholder="粘贴本地 .pptx 绝对路径（例如 /path/to/deck.pptx 或 C:\...\deck.pptx）" />
+        <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="chkRenderImgs" checked /> 渲染预览图
+        </label>
+        <button id="btnImportPath" class="primary">硬解析导入</button>
+      </div>
+      <div class="row">
+        <span class="v-meta">或直接选择本地文件：</span>
+        <input type="file" id="pptxFileInput" accept=".pptx" />
+      </div>
+    </div>
+
+    <div class="drawer" id="settingsDrawer">
+      <div class="card-head">
+        <span class="card-title">翻译模型卡与接口配置（明文密钥不落盘）</span>
+        <button id="btnCloseSettings">收起</button>
+      </div>
+      <div class="row">
+        <label style="font-size:12px;font-weight:600;">激活模型卡：</label>
+        <select id="cardSelect" class="grow"></select>
+        <button id="btnProbeProvider">测试连通性</button>
+      </div>
+      <div class="row">
+        <input id="epBaseUrl" type="text" class="grow" placeholder="Base URL (例: http://127.0.0.1:1234/v1 或 https://api.openai.com/v1)" />
+        <input id="epModelId" type="text" style="width:160px;" placeholder="Model ID" />
+      </div>
+      <div class="row">
+        <input id="epKeyEnv" type="text" class="grow" placeholder="API Key 环境变量名（如 PREPARE_FOR_SPEECH_TRANS_API_KEY，勿填密钥）" />
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <span class="field-pair"><label class="v-meta">限流 RPS：</label><input id="epRps" type="number" step="0.5" min="0.1" style="width:76px;" title="限流 RPS" placeholder="RPS" /></span>
+        <button id="btnSaveProvider" class="primary">保存接口配置</button>
+      </div>
+      <details>
+        <summary>⚙️ 系统提示词配置（翻译 / 演讲初稿 / 深度润色 · 与主智能体同步）</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+          <label class="v-meta">翻译系统提示词（留空则按模型卡默认）：</label>
+          <textarea id="sysPromptTrans" class="script" style="min-height:56px;" placeholder="例如：你是专业工程学术同传翻译，保留全部规范号、数值与单位..."></textarea>
+          <label class="v-meta">演讲初稿系统提示词（可选）：</label>
+          <textarea id="sysPromptDraft" class="script" style="min-height:56px;" placeholder="例如：生成适合 125 WPM 国际学术会议口头汇报的自然英/中文讲稿..."></textarea>
+          <label class="v-meta">深度润色系统提示词（会注入润色上下文包）：</label>
+          <textarea id="sysPromptPolish" class="script" style="min-height:56px;" placeholder="例如：并列规范不精确指代时一词带过，避免机器式罗列..."></textarea>
+          <div class="row">
+            <label class="v-meta"><input type="checkbox" id="chkForceSysPrompt" /> 强制发送 System Prompt（覆盖模型卡默认）</label>
+            <button id="btnSavePrompts" class="primary">保存系统提示词</button>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>+ 注册 / 更新新模型卡 JSON（model_card_v1）</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+          <textarea id="newCardJson" class="script" style="min-height:90px;" placeholder='粘贴符合 model_card_v1 的 JSON 内容或绝对路径...'></textarea>
+          <div class="row">
+            <button id="btnRegisterCard" class="primary">校验并注册模型卡</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="adv-toggle-bar">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-width:0;">
+          <input type="checkbox" id="chkAdvancedMode" />
+          <span>🛠️ 高级配置模式（DIY 端口 / TTS / 校正）</span>
+        </label>
+        <span class="badge" id="advModeBadge">基础模式</span>
+      </div>
+
+      <div class="adv-panel" id="advancedConfigPanel">
+        <div class="adv-group">
+          <div class="adv-group-title">1. 🔌 端口与本地服务地址 DIY</div>
+          <div class="row">
+            <span class="field-pair">
+              <label class="v-meta" style="min-width:64px;">Web 侧栏：</label>
+              <input id="advWebHost" type="text" style="width:120px;" placeholder="127.0.0.1" />
+              <span class="v-meta">:</span>
+              <input id="advWebPort" type="number" min="1024" max="65535" style="width:82px;" placeholder="18560" />
+            </span>
+          </div>
+          <div class="row">
+            <span class="field-pair">
+              <label class="v-meta" style="min-width:64px;">Qwen3-TTS：</label>
+              <input id="advTtsHost" type="text" style="width:120px;" placeholder="127.0.0.1" />
+              <span class="v-meta">:</span>
+              <input id="advTtsPort" type="number" min="1024" max="65535" style="width:82px;" placeholder="5055" />
+            </span>
+          </div>
+          <div class="row">
+            <label class="v-meta" style="min-width:64px;">TTS URL：</label>
+            <input id="advTtsUrl" type="text" class="grow" placeholder="http://127.0.0.1:5055（上方主机/端口联动）" />
+          </div>
+        </div>
+
+        <div class="adv-group">
+          <div class="adv-group-title">2. 🔊 TTS 主引擎与无显卡下位替代 DIY</div>
+          <div class="row">
+            <label class="v-meta">首选引擎：</label>
+            <select id="advTtsProvider" class="grow">
+              <option value="auto">auto · 智能自动降级（推荐）</option>
+              <option value="qwen3_local">qwen3_local · 本地 GPU Qwen3-TTS（高音质）</option>
+              <option value="kokoro_cpu">kokoro_cpu · 本地 CPU 离线 Kokoro 82M</option>
+              <option value="edge_tts">edge_tts · 免费云端 Edge-TTS（免显卡）</option>
+              <option value="openai_compat">openai_compat · OpenAI 兼容 /v1/audio/speech</option>
+              <option value="system_os">system_os · 系统原生离线语音兜底</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="v-meta">降级顺序：</label>
+            <input id="advTtsFallbackOrder" type="text" class="grow" placeholder="qwen3_local, kokoro_cpu, edge_tts, openai_compat, system_os" />
+          </div>
+          <details>
+            <summary>Qwen3-TTS 本地服务参数（仅使用本地 GPU 档时配置）</summary>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-top:5px;">
+              <div class="row">
+                <input id="advQwenPyExe" type="text" class="grow" placeholder="Python 路径（留空=自动使用当前环境）" />
+                <select id="advQwenDevice" style="width:88px;">
+                  <option value="auto">auto</option>
+                  <option value="cuda:0">cuda:0</option>
+                  <option value="mps">mps</option>
+                  <option value="cpu">cpu</option>
+                </select>
+              </div>
+              <div class="row">
+                <input id="advQwenScript" type="text" class="grow" placeholder="TTS 服务脚本（留空=内置 server/tts_server.py）" />
+              </div>
+              <div class="row">
+                <input id="advQwenModel" type="text" class="grow" placeholder="模型路径或 HF ID（留空=Qwen3-TTS-1.7B）" />
+                <label class="v-meta field-pair"><input type="checkbox" id="chkAdvAutoSpawn" /> 按需自动拉起</label>
+              </div>
+            </div>
+          </details>
+          <details>
+            <summary>下位替代声线与接口（Edge-TTS / Kokoro CPU / OpenAI 兼容 TTS）</summary>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-top:5px;">
+              <div class="row">
+                <span class="field-pair grow"><label class="v-meta">Edge EN：</label><input id="advEdgeEn" type="text" class="grow" placeholder="en-US-AndrewNeural" /></span>
+              </div>
+              <div class="row">
+                <span class="field-pair grow"><label class="v-meta">Edge ZH：</label><input id="advEdgeZh" type="text" class="grow" placeholder="zh-CN-XiaoxiaoNeural" /></span>
+              </div>
+              <div class="row">
+                <input id="advKokoroModel" type="text" class="grow" placeholder="Kokoro ONNX 模型路径（kokoro-v1.0.onnx）" />
+              </div>
+              <div class="row">
+                <input id="advKokoroVoices" type="text" class="grow" placeholder="Kokoro Voices 路径（voices-v1.0.bin）" />
+                <input id="advKokoroVoice" type="text" style="width:110px;" placeholder="am_michael" title="Kokoro 音色" />
+              </div>
+              <div class="row">
+                <input id="advOaiUrl" type="text" class="grow" placeholder="OpenAI 兼容 TTS Base URL（如 https://api.openai.com/v1）" />
+              </div>
+              <div class="row">
+                <span class="field-pair"><label class="v-meta">Model：</label><input id="advOaiModel" type="text" style="width:110px;" placeholder="tts-1" /></span>
+                <span class="field-pair"><label class="v-meta">Voice：</label><input id="advOaiVoice" type="text" style="width:96px;" placeholder="alloy" /></span>
+              </div>
+              <div class="row">
+                <input id="advOaiKeyEnv" type="text" class="grow" placeholder="TTS API Key 环境变量名（如 OPENAI_API_KEY，严禁明文密钥）" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="adv-group">
+          <div class="adv-group-title">3. 🎛️ 语速与音频校正组件 DIY</div>
+          <div class="row">
+            <label class="v-meta">校正后端：</label>
+            <select id="advCalBackend" class="grow">
+              <option value="auto">auto（rubberband → atempo → none）</option>
+              <option value="ffmpeg_rubberband">ffmpeg_rubberband（保留共振峰 · 最佳）</option>
+              <option value="ffmpeg_atempo">ffmpeg_atempo（通用 FFmpeg 变速）</option>
+              <option value="none">none（关闭后处理 · 保留原速）</option>
+            </select>
+            <select id="advCalFmt" style="width:94px;" title="缓存编码格式">
+              <option value="mp3_64k">MP3 64k</option>
+              <option value="mp3_128k">MP3 128k</option>
+              <option value="wav">WAV 无损</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="v-meta field-pair"><input type="checkbox" id="chkAdvCalEnabled" checked /> 启用 WPM 校速</label>
+            <span class="field-pair">
+              <label class="v-meta">安全倍速：</label>
+              <input id="advCalMinTempo" type="number" step="0.02" min="0.5" max="1.0" style="width:62px;" value="0.78" />
+              <span class="v-meta">–</span>
+              <input id="advCalMaxTempo" type="number" step="0.02" min="1.0" max="2.0" style="width:62px;" value="1.22" />
+            </span>
+          </div>
+          <div class="row">
+            <label class="v-meta field-pair"><input type="checkbox" id="chkAdvLoudNorm" checked /> 响度均衡 (EBU R128)</label>
+            <span class="field-pair">
+              <label class="v-meta">目标响度 (LUFS)：</label>
+              <input id="advCalLufs" type="number" step="1" min="-30" max="-10" style="width:60px;" value="-18" />
+            </span>
+          </div>
+          <div class="row">
+            <input id="advFfmpegPath" type="text" class="grow" placeholder="自定义 ffmpeg 路径（留空=自动从系统 PATH 探测）" />
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;">
+          <button id="btnProbeAudioStack" type="button">🔍 一键探测全部引擎与校正组件</button>
+          <button id="btnSaveAdvanced" type="button" class="primary">💾 保存高级 DIY 配置</button>
+        </div>
+        <div id="audioStackProbeBox" class="probe-grid"></div>
+      </div>
+    </div>
+
+    <div class="status-line" id="statusLine">正在初始化工作台...</div>
+
+    <div class="card" id="deckCard">
+      <div class="deck-split">
+        <div class="deck-visual">
+          <div class="card-head">
+            <div class="row">
+              <button id="btnPrev">← 上一页</button>
+              <select id="slideSelect" style="max-width:220px;"></select>
+              <button id="btnNext">下一页 →</button>
+            </div>
+            <div class="row">
+              <span class="badge" id="slotBadge">待导入</span>
+              <span class="v-meta" id="renderBadge"></span>
+            </div>
+          </div>
+
+          <div class="slide-stage" id="slideStage">
+            <div class="slide-empty" id="slideEmpty">点右上角「+ 导入 PPTX」或调用 <code>import_pptx</code></div>
+            <img id="slideImg" alt="Slide Preview" style="display:none;" />
+          </div>
+
+          <details>
+            <summary>查看本页 PPTX 硬解析原始文本与备注</summary>
+            <pre class="raw-box" id="rawTextBox">（暂无）</pre>
+          </details>
+        </div>
+
+        <div class="deck-scripts">
+          <div class="preset-bar">
+            <span class="field-pair">
+              <span style="font-size:11.5px;font-weight:700;">原文：</span>
+              <select id="sourceLangSelect" style="min-width:128px;max-width:170px;" title="所有注册模型卡合并后的原文语种"></select>
+            </span>
+            <button id="btnSwapLangs" type="button" title="互换原文与目标文种">⇄</button>
+            <span class="field-pair">
+              <span style="font-size:11.5px;font-weight:700;" id="cardLabel">目标文种：</span>
+              <select id="transLangSelect" style="min-width:128px;max-width:170px;" title="所有注册模型卡合并后的目标文种"></select>
+            </span>
+            <div class="seg" title="当前主演练文种二选一（原文 / 目标文种）">
+              <button id="btnSlotSource" type="button" class="active">原文</button>
+              <button id="btnSlotTarget" type="button">目标</button>
+            </div>
+            <span class="v-meta" id="langDetectHint">已合并注册卡语种</span>
+          </div>
+
+          <div class="trans-row">
+            <select id="transModeSelect" title="生成模式">
+              <option value="draft_speech">口语演讲初稿</option>
+              <option value="translate">精准翻译对照</option>
+            </select>
+            <button id="btnLocalTrans" class="primary">本地模型生成</button>
+            <button id="btnPolishAgent" class="polish">深度润色</button>
+            <span class="field-pair">
+              <span class="v-meta">窗口：</span>
+              <label class="v-meta">图 ±<input id="polishImgRad" class="small-num" type="number" min="0" max="5" value="1" /></label>
+              <label class="v-meta">文 ±<input id="polishTxtRad" class="small-num" type="number" min="0" max="15" value="5" /></label>
+            </span>
+          </div>
+
+          <div class="editors">
+            <div class="ed-box">
+              <div class="ed-label">
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span id="primaryScriptLabel">主讲稿（原文）</span>
+                  <span class="mode-pill">
+                    <button id="btnEnTapMode" type="button" class="active" title="单击入陌生库，再单击转熟悉，双击彻底出库">点词 / 熟句</button>
+                    <button id="btnEnEditMode" type="button" title="自由编辑讲稿">编辑</button>
+                  </span>
+                </span>
+                <span class="v-meta" style="display:inline-flex;align-items:center;gap:6px;">
+                  <span class="badge" id="blockBadge">块 0/0</span>
+                  <span id="enMeta">0 words</span>
+                </span>
+              </div>
+              <div id="enTapWrap" style="display:flex;flex-direction:column;gap:4px;">
+                <div id="enTapView" class="en-tap-view" title="↑/↓ 切块并跨页；单击词入陌生库，再单击转熟悉，双击彻底出库"></div>
+                <div class="kbd-hint"><code>↑ / ↓</code> 切块跨页 · 词：单击入库 / 再击转熟 / 双击出库 · 句：再击(✓)转熟 / 双击出库</div>
+                <div id="quickWordCard" class="quick-word-card"></div>
+              </div>
+              <div id="enEditWrap" style="display:none;flex-direction:column;gap:4px;">
+                <textarea id="enEditor" class="script" placeholder="主讲稿（可手动编辑、本地生成、深度润色或让主智能体直接植入）"></textarea>
+                <div class="row">
+                  <button id="btnAddSelUnfamiliar" type="button">➕ 选中词加入陌生/转熟悉</button>
+                </div>
+              </div>
+            </div>
+            <div class="ed-box">
+              <div class="ed-label">
+                <span id="companionScriptLabel">对照稿（目标文种）</span>
+                <span class="v-meta" id="zhMeta">0 字</span>
+              </div>
+              <textarea id="zhEditor" class="script" placeholder="对照稿（随上方原文/目标文种下拉菜单自动切换与保存）"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lower-grid">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">语音跟读控制台</span>
+        <span class="badge" id="ttsBadge" title="点击切换语音插件或查看热模型状态">检测 TTS...</span>
+      </div>
+      <div class="tts-box">
+        <div class="row">
+          <select id="ttsLangSelect" title="跟读语种">
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+          </select>
+          <select id="ttsSpeakerSelect" title="Qwen3-TTS 音色"></select>
+          <select id="ttsWpmSelect" title="目标语速">
+            <option value="115">115 WPM 慢速</option>
+            <option value="125" selected>125 WPM 标准</option>
+            <option value="135">135 WPM 流畅</option>
+            <option value="0">原生语速</option>
+          </select>
+          <button id="btnTtsPage" class="primary">合成整页</button>
+          <button id="btnTtsBlock" title="快捷键 Enter">▶ 读当前块</button>
+          <button id="btnTtsSel">读选中句</button>
+          <button id="btnTtsUnload">释放显存</button>
+        </div>
+        <div class="row">
+          <audio id="ttsAudio" controls preload="metadata"></audio>
+        </div>
+        <div class="row">
+          <span class="v-meta">进度：</span>
+          <button id="btnSeekBack" type="button" title="快捷键 ←">−5s</button>
+          <button id="btnSeekFwd" type="button" title="快捷键 →">+5s</button>
+          <span class="v-meta" style="margin-left:4px;">倍速：</span>
+          <button class="rate-btn" data-rate="0.85">0.85×</button>
+          <button class="rate-btn primary" data-rate="1.0">1.0×</button>
+          <button class="rate-btn" data-rate="1.15">1.15×</button>
+          <label class="v-meta" style="margin-left:4px;"><input type="checkbox" id="chkLoop" /> 循环</label>
+        </div>
+        <div class="kbd-hint">快捷键：<code>↑ / ↓</code> 切块跨页 · <code>← / →</code> ±5s · <code>Enter</code> 读当前块 · <code>Space</code> 播/停</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">分离高级词汇 &amp; 可插拔词库</span>
+        <div class="row">
+          <label class="v-meta"><input type="checkbox" id="chkHideMastered" /> 隐藏已掌握</label>
+          <label class="v-meta"><input type="checkbox" id="chkHeuristic" checked /> 含启发式候选</label>
+          <button id="btnExportMd">导出 MD</button>
+          <button id="btnExportCsv">导出 CSV</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button id="tabUnfamiliar" class="active">陌生词库 (<span id="cntUnfamiliar">0</span>)</button>
+        <button id="tabFamiliar">熟悉文本 (<span id="cntFamiliar">0</span>)</button>
+        <button id="tabAcademic">高阶学术词 (<span id="cntAcademic">0</span>)</button>
+        <button id="tabDomain">专业术语 (<span id="cntDomain">0</span>)</button>
+        <button id="tabPacks">词库管理 (<span id="cntPacks">0</span>)</button>
+      </div>
+      <div id="unfamiliarToolbar" class="row" style="justify-content:space-between;">
+        <div class="row">
+          <label class="v-meta"><input type="checkbox" id="chkUnfamiliarSlideOnly" /> 仅看本页</label>
+          <label class="v-meta"><input type="checkbox" id="chkHideUnderstood" /> 隐藏已熟悉</label>
+        </div>
+        <button id="btnAskAgentExplain" type="button" class="polish" title="仅批量请求主智能体补充离线词典未收录的词条">补全未收录词</button>
+      </div>
+      <div id="familiarToolbar" class="row" style="display:none;justify-content:space-between;">
+        <div class="row">
+          <label class="v-meta"><input type="checkbox" id="chkFamiliarSlideOnly" /> 仅看本页</label>
+          <span class="v-meta" id="famSummaryHint"></span>
+        </div>
+        <div class="row">
+          <button id="btnExportFamMd" type="button">📤 导出 MD</button>
+          <button id="btnExportFamCsv" type="button">📤 导出 CSV</button>
+          <button id="btnExportFamTxt" type="button" class="primary">📤 导出 TXT</button>
+        </div>
+      </div>
+      <div id="vocabPane">
+        <div class="vocab-grid" id="vocabGrid"></div>
+      </div>
+      <div id="packsPane" style="display:none;flex-direction:column;gap:8px;">
+        <div id="packsList" style="display:flex;flex-direction:column;gap:5px;"></div>
+        <details>
+          <summary>+ 插件化导入新考试 / 领域词库包（.lexicon.json / .csv / .txt）</summary>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+            <div class="row">
+              <input id="impLexName" type="text" class="grow" placeholder="词库名称（如 IELTS C1 高频词 / 水利专词）" />
+              <select id="impLexCat">
+                <option value="exam_tier">考试/高阶词库</option>
+                <option value="domain_glossary">专业术语包</option>
+                <option value="base_exclude">基础排除词库</option>
+              </select>
+              <input id="impLexLevel" type="text" style="width:110px;" value="IELTS/C1" placeholder="级别标签" />
+            </div>
+            <textarea id="impLexText" class="script" style="min-height:85px;" placeholder="粘贴 .lexicon.json、CSV（term,ipa,zh）或每行一个词（支持 词<Tab>中文<Tab>IPA）..."></textarea>
+            <div class="row">
+              <input type="file" id="impLexFile" accept=".json,.csv,.txt" />
+              <button id="btnImportLex" class="primary">导入并启用词库包</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="guideModalTitle">插件引导</span>
+        <button id="btnGuideClose" type="button">✕</button>
+      </div>
+      <div class="modal-body" id="guideModalBody"></div>
+      <div class="modal-foot" id="guideModalFoot"></div>
+    </div>
+  </div>
+  <script>/*__APP_BUNDLE_JS__*/</script>
+</body>
+</html>

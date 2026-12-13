@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "studio": {
+      "command": "prepare-for-speech-mcp",
+      "args": []
+    }
+  }
+}

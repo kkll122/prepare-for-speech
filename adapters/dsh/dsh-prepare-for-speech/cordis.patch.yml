@@ -1,0 +1,12 @@
+- insert:
+    - id: dsh-prepare-for-speech
+      name: dsh-prepare-for-speech
+    - id: mcp-prepare-for-speech
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: prepare-for-speech
+        transport: stdio
+        command: 'prepare-for-speech-mcp'
+        args: []
+        toolCallTimeoutMs: 180000
+        failOnStartupError: false

@@ -1,0 +1,139 @@
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prepare-for-speech"
+version = "0.2.0b1"
+description = "Cross-host MCP App & side-pane workbench for deterministic PPTX hard-parsing, bilingual speech drafting/polishing, offline dictionary + pluggable lexicons, printable handouts, and multi-backend TTS shadowing."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md"]
+requires-python = ">=3.10"
+authors = [
+  { name = "Prepare for Speech Contributors" }
+]
+keywords = ["pptx", "presentation", "speech", "translation", "tts", "mcp", "mcp-app", "shadowing"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Education",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+  "mcp>=1.10.0",
+  "fastapi>=0.115.0",
+  "uvicorn>=0.30.0",
+  "httpx>=0.27.0",
+  "python-pptx>=1.0.0",
+  "Pillow>=10.0.0",
+  "PyMuPDF>=1.24.0",
+  "tomli>=2.0.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+tts-edge = [
+  "edge-tts>=7.0.0",
+]
+tts-kokoro = [
+  "kokoro-onnx>=0.4.0",
+  "soundfile>=0.12.0",
+  "numpy>=1.24.0",
+]
+tts-qwen3 = [
+  "qwen-tts>=0.1.0",
+  "soundfile>=0.12.0",
+  "numpy>=1.24.0",
+]
+windows-com = [
+  "pywin32>=306; platform_system == 'Windows'",
+]
+all-lightweight = [
+  "edge-tts>=7.0.0",
+  "kokoro-onnx>=0.4.0",
+  "soundfile>=0.12.0",
+  "numpy>=1.24.0",
+]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.scripts]
+prepare-for-speech-mcp = "server.mcp_server:main"
+prepare-for-speech-web = "server.local_web_server:main"
+prepare-for-speech-tts = "server.tts_server:main"
+prepare-for-speech-cli = "scripts.ppt_speech_cli:main"
+prepare-for-speech-install = "scripts.install_adapters:main"
+
+[project.urls]
+Homepage = "https://github.com/kkll122/prepare-for-speech"
+Repository = "https://github.com/kkll122/prepare-for-speech"
+Issues = "https://github.com/kkll122/prepare-for-speech/issues"
+Changelog = "https://github.com/kkll122/prepare-for-speech/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+include-package-data = false
+packages = [
+  "core",
+  "server",
+  "scripts",
+  "prepare_for_speech_assets.ui_dist",
+  "prepare_for_speech_assets.lexicons",
+  "prepare_for_speech_assets.model_cards",
+  "prepare_for_speech_assets.assets",
+  "prepare_for_speech_assets.rules",
+  "prepare_for_speech_assets.skills",
+  "prepare_for_speech_assets.adapters",
+]
+
+[tool.setuptools.package-dir]
+"core" = "core"
+"server" = "server"
+"scripts" = "scripts"
+"prepare_for_speech_assets.ui_dist" = "ui_dist"
+"prepare_for_speech_assets.lexicons" = "lexicons"
+"prepare_for_speech_assets.model_cards" = "model_cards"
+"prepare_for_speech_assets.assets" = "assets"
+"prepare_for_speech_assets.rules" = "rules"
+"prepare_for_speech_assets.skills" = "skills"
+"prepare_for_speech_assets.adapters" = "adapters"
+
+[tool.setuptools.package-data]
+"prepare_for_speech_assets.ui_dist" = ["app.html"]
+"prepare_for_speech_assets.lexicons" = ["*.json", "*.tsv.gz"]
+"prepare_for_speech_assets.model_cards" = ["*.json"]
+"prepare_for_speech_assets.assets" = ["*.svg"]
+"prepare_for_speech_assets.rules" = ["*.md"]
+"prepare_for_speech_assets.skills" = ["prepare-for-speech/*.md", "prepare-for-speech/agents/*.yaml"]
+"prepare_for_speech_assets.adapters" = [
+  "antigravity/*.json",
+  "antigravity/*.md",
+  "antigravity/assets/*.svg",
+  "antigravity/rules/*.md",
+  "antigravity/skills/prepare-for-speech/*.md",
+  "antigravity/skills/prepare-for-speech/agents/*.yaml",
+  "codex/.agents/plugins/*.json",
+  "codex/plugins/prepare-for-speech/.mcp.json",
+  "codex/plugins/prepare-for-speech/*.json",
+  "codex/plugins/prepare-for-speech/*.md",
+  "codex/plugins/prepare-for-speech/.codex-plugin/*.json",
+  "codex/plugins/prepare-for-speech/assets/*.svg",
+  "codex/plugins/prepare-for-speech/skills/prepare-for-speech/*.md",
+  "codex/plugins/prepare-for-speech/skills/prepare-for-speech/agents/*.yaml",
+  "zcode/plugins/*.json",
+  "zcode/plugins/prepare-for-speech/*.md",
+  "zcode/plugins/prepare-for-speech/.zcode-plugin/*.json",
+  "zcode/plugins/prepare-for-speech/scripts/*.py",
+  "zcode/plugins/prepare-for-speech/skills/prepare-for-speech/*.md",
+  "zcode/plugins/prepare-for-speech/skills/prepare-for-speech/agents/*.yaml",
+  "dsh/dsh-prepare-for-speech/*.json",
+  "dsh/dsh-prepare-for-speech/*.yml",
+  "dsh/dsh-prepare-for-speech/dist/*.js",
+  "dsh/dsh-prepare-for-speech/skills/prepare-for-speech/*.md",
+  "dsh/dsh-prepare-for-speech/skills/prepare-for-speech/agents/*.yaml",
+]

@@ -1,0 +1,37 @@
+{
+  "name": "prepare-for-speech",
+  "version": "0.2.0-beta.1",
+  "description": "Prepare for Speech: hard-parse PPTX decks, draft/polish bilingual speeches via updatable trans model cards, separate pluggable lexicons, and rehearse with multi-backend TTS in ZCode's side panel.",
+  "description_i18n": {
+    "en": "Prepare for Speech: deterministic PPTX hard-parsing, bilingual auto-routing, updatable trans model cards, ±1 image + ±5 text polish, separated lexicons, multi-backend TTS fallbacks, and Advanced DIY Mode.",
+    "zh-CN": "Prepare for Speech（演讲准备工作台）：程序硬解析 PPTX、双语自动归槽、可更新翻译模型卡、±1图/±5文智能体深度润色、分离式可插拔词库、多后端 TTS 自动降级与高级 DIY 配置。"
+  },
+  "author": {
+    "name": "Prepare for Speech Contributors"
+  },
+  "license": "MIT",
+  "skills": "./skills",
+  "mcpServers": {
+    "studio": {
+      "type": "stdio",
+      "command": "prepare-for-speech-mcp",
+      "args": [],
+      "timeoutMs": 120000
+    }
+  },
+  "ui": {
+    "surfaces": [
+      {
+        "id": "prepare-for-speech",
+        "title": {
+          "zh-CN": "Prepare for Speech",
+          "en-US": "Prepare for Speech"
+        },
+        "icon": "presentation",
+        "server": "studio",
+        "resourceUri": "ui://prepare-for-speech/app.html",
+        "availability": "session"
+      }
+    ]
+  }
+}

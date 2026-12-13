@@ -1,0 +1,15 @@
+{
+  "name": "prepare-for-speech",
+  "displayName": "Prepare for Speech",
+  "version": "0.2.0-beta.1",
+  "author": {
+    "name": "Prepare for Speech Contributors"
+  },
+  "description": "Hard-parse PPTX decks into bilingual speech slots, draft & context-polish scripts via updatable trans model cards, separate pluggable lexicons, export printable handouts, and rehearse with multi-backend TTS + audio calibration in the right side pane.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open Prepare for Speech in the right pane and import my .pptx presentation",
+    "Deep-polish slide 6 using adjacent slide images and ±5 slides of text context",
+    "Extract separated academic and domain vocabulary and run 125 WPM shadowing rehearsal"
+  ]
+}

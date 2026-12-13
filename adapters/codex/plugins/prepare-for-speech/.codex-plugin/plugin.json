@@ -1,0 +1,38 @@
+{
+  "name": "prepare-for-speech",
+  "version": "0.2.0-beta.1",
+  "description": "Prepare for Speech: hard-parse PPTX decks, draft/polish bilingual speeches via updatable trans model cards, separate pluggable lexicons, and shadow with multi-backend TTS in an interactive MCP App side panel.",
+  "author": {
+    "name": "Prepare for Speech Contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "pptx",
+    "presentation",
+    "speech",
+    "translation",
+    "tts",
+    "vocabulary",
+    "mcp-app"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Prepare for Speech",
+    "shortDescription": "PPTX speech & multi-backend TTS rehearsal studio",
+    "longDescription": "Deterministic PPTX hard parser, bilingual auto-routing, updatable trans model cards, context-aware ±1 image + ±5 text polishing, pluggable exam/domain lexicons, multi-backend TTS fallbacks, and Advanced DIY Mode.",
+    "developerName": "Prepare for Speech Contributors",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "logo": "./assets/logo.svg",
+    "defaultPrompt": [
+      "Open Prepare for Speech and import my .pptx presentation",
+      "Deep-polish slide 6 using adjacent slide images and ±5 slides of context",
+      "Extract separated advanced vocabulary and launch 125 WPM TTS shadowing"
+    ]
+  }
+}

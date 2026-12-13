@@ -1,0 +1,19 @@
+{
+  "name": "dev-prepare-for-speech",
+  "plugins": [
+    {
+      "name": "prepare-for-speech",
+      "source": "./prepare-for-speech",
+      "version": "0.2.0-beta.1",
+      "description": "Prepare for Speech: hard-parse PPTX decks, draft/polish bilingual speeches via updatable trans model cards, separate pluggable lexicons, and rehearse with multi-backend TTS in ZCode's side panel.",
+      "displayName": "Prepare for Speech",
+      "displayName_i18n": {
+        "zh-CN": "Prepare for Speech（演讲准备）"
+      },
+      "description_i18n": {
+        "zh-CN": "PPT 硬解析、双语自动归槽、可更新翻译模型卡、±1图/±5文深度润色、分离式词库、多后端 TTS 跟读与高级 DIY 配置侧栏工作台。"
+      },
+      "category": "productivity"
+    }
+  ]
+}

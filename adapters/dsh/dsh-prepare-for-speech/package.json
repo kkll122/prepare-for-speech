@@ -1,0 +1,42 @@
+{
+  "name": "dsh-prepare-for-speech",
+  "type": "module",
+  "version": "0.2.0-beta.1",
+  "description": "Prepare for Speech (prepare-for-speech) for DeepSeek Harness: hard-parse PPTX, bilingual EN/ZH speech generation via updatable trans model cards, separated pluggable lexicons, and Qwen3-TTS right-sidebar shadowing.",
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "dist",
+    "skills"
+  ],
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-input-trigger",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ],
+      "platform": "web"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "pptx",
+    "speech",
+    "tts",
+    "mcp"
+  ]
+}

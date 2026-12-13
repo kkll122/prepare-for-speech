@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+
+# Node / UI build deps
+ui_src/node_modules/
+
+# Local caches, logs, and user runtime artifacts
+*.log
+*.tmp
+*.bak-*
+.DS_Store
+Thumbs.db
+tts_cache/
+web_tts_cache/
+models/
+outputs/
+demos/*.mp4

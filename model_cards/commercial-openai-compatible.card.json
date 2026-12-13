@@ -1,0 +1,48 @@
+{
+  "schema_version": "model_card_v1",
+  "id": "commercial-openai-compatible-example",
+  "version": "1.0.0",
+  "display_name": "Commercial OpenAI-Compatible API (Upgrade Template)",
+  "vendor": "BYOK Commercial Provider",
+  "description": "Ready-to-activate template demonstrating paid commercial API upgrades (OpenAI / DeepSeek / Qwen-MT / OpenRouter). API key is NEVER stored in JSON; bind via api_key_env.",
+  "billing_tier": "byok_commercial",
+  "provider_type": "openai_compatible",
+  "default_endpoint": {
+    "base_url": "https://api.openai.com/v1",
+    "model_id": "gpt-4o-mini",
+    "api_key_env": "PREPARE_FOR_SPEECH_TRANS_API_KEY",
+    "rate_limit_rps": 1.0,
+    "timeout_sec": 60
+  },
+  "recommended_params": {
+    "temperature": 0.3,
+    "top_p": 0.9
+  },
+  "preset_pair": ["en", "zh"],
+  "languages": [
+    { "code": "en", "name_en": "English", "name_zh": "英语", "group": "preset", "tts_lang": "English" },
+    { "code": "zh", "name_en": "Chinese (Simplified)", "name_zh": "中文", "group": "preset", "tts_lang": "Chinese" },
+    { "code": "ja", "name_en": "Japanese", "name_zh": "日语", "group": "core", "tts_lang": "Japanese" },
+    { "code": "ko", "name_en": "Korean", "name_zh": "韩语", "group": "core", "tts_lang": "Korean" },
+    { "code": "fr", "name_en": "French", "name_zh": "法语", "group": "core", "tts_lang": "French" },
+    { "code": "de", "name_en": "German", "name_zh": "德语", "group": "core", "tts_lang": "German" },
+    { "code": "es", "name_en": "Spanish", "name_zh": "西班牙语", "group": "core", "tts_lang": "Spanish" },
+    { "code": "pt", "name_en": "Portuguese", "name_zh": "葡萄牙语", "group": "core", "tts_lang": "Portuguese" },
+    { "code": "ru", "name_en": "Russian", "name_zh": "俄语", "group": "core", "tts_lang": "Russian" },
+    { "code": "it", "name_en": "Italian", "name_zh": "意大利语", "group": "core", "tts_lang": "Italian" }
+  ],
+  "prompt_templates": {
+    "uses_system_prompt": true,
+    "zh_bidirectional": "Translate the following presentation text accurately into {target_language_zh} ({target_language_en}). Preserve all numbers, units, and standard IDs. Output only the translation:\n\n{source_text}",
+    "non_zh_bidirectional": "Translate the following presentation text accurately into {target_language_en}. Preserve all numbers, units, and standard IDs. Output only the translation:\n\n{source_text}",
+    "terminology_intervention": "Use this mandatory glossary:\n{glossary_lines}\n\nTranslate into {target_language_zh} ({target_language_en}) and output only the translation:\n\n{source_text}",
+    "contextual_translation": "Context (do NOT translate):\n{context}\n\nTranslate only the target passage below into {target_language_zh} ({target_language_en}):\n\n{source_text}",
+    "speech_draft_en": "Turn the following slide content into a natural, spoken academic conference script (~125 WPM, avoid robotic parallel code lists, keep all exact numbers and domain terms). Output only the spoken script:\n\n{source_text}",
+    "speech_draft_zh": "Turn the following slide content into a clear, natural Chinese oral companion script preserving all numbers and technical terms. Output only the script:\n\n{source_text}"
+  },
+  "update_metadata": {
+    "source_url": "https://platform.openai.com/docs/api-reference",
+    "updated_at": "2026-12-06",
+    "notes": "Template card for commercial API migration; set PREPARE_FOR_SPEECH_TRANS_API_KEY env var and call configure_trans_provider to activate."
+  }
+}

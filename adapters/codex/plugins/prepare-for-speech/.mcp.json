@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "prepare_for_speech": {
+      "command": "prepare-for-speech-mcp",
+      "args": [],
+      "startup_timeout_sec": 30,
+      "tool_timeout_sec": 180
+    }
+  }
+}

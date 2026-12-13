@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.prepare-for-speech/schemas/lexicon_pack.v1.json",
+  "title": "Prepare for Speech Separated Lexicon Pack v1",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "category", "level", "language", "entries"],
+  "properties": {
+    "schema_version": { "const": "lexicon_pack_v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "category": { "enum": ["base_exclude", "exam_tier", "domain_glossary", "user_custom"] },
+    "level": { "type": "string" },
+    "language": { "type": "string" },
+    "description": { "type": "string" },
+    "enabled_by_default": { "type": "boolean" },
+    "entries": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "required": ["term"],
+            "properties": {
+              "term": { "type": "string" },
+              "lemma": { "type": "string" },
+              "pattern": { "type": "string" },
+              "ipa": { "type": "string" },
+              "stress": { "type": "string" },
+              "pos": { "type": "string" },
+              "zh": { "type": "string" },
+              "tip": { "type": "string" },
+              "rank": { "type": "integer" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

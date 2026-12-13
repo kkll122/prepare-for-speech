@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prepare for Speech"
+  short_description: "Hard-parse PPTX, draft/polish EN-ZH speeches, separate vocab packs & Qwen3-TTS shadow"
+  default_prompt: "Open Prepare for Speech, hard-parse my presentation, draft bilingual spoken scripts, separate advanced vocabulary, and prepare Qwen3-TTS shadowing."
