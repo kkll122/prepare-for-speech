@@ -4,7 +4,7 @@
     {
       "name": "prepare-for-speech",
       "source": "./prepare-for-speech",
-      "version": "0.2.0-beta.1",
+      "version": "0.2.0-beta.2",
       "description": "Prepare for Speech: hard-parse PPTX decks, draft/polish bilingual speeches via updatable trans model cards, separate pluggable lexicons, and rehearse with multi-backend TTS in ZCode's side panel.",
       "displayName": "Prepare for Speech",
       "displayName_i18n": {

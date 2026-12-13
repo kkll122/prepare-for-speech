@@ -458,6 +458,26 @@
       padding: 6px 9px; border-radius: 8px; background: var(--bg-solid); border: 1px solid var(--bd-2);
       font-size: 12px;
     }
+    .pptx-update-toast {
+      position: fixed; right: 16px; bottom: 16px; z-index: 85;
+      width: min(336px, calc(100vw - 32px));
+      display: none; flex-direction: column; gap: 7px;
+      padding: 11px 13px; border-radius: 12px;
+      background: var(--bg-2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--bd-1); border-left: 3.5px solid var(--accent);
+      box-shadow: var(--shadow-modal);
+      color: var(--fg-1); font-size: 12px; line-height: 1.45;
+    }
+    .pptx-update-toast.open { display: flex; }
+    .pptx-toast-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-weight: 700; font-size: 12.5px; letter-spacing: -0.01em;
+    }
+    .pptx-toast-msg { color: var(--fg-2); font-size: 12px; }
+    .pptx-toast-meta { color: var(--fg-3); font-size: 11px; }
+    .pptx-toast-actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 2px;
+    }
     #ttsBadge { cursor: pointer; }
   </style>
 </head>
@@ -480,8 +500,9 @@
       <button id="btnToggleExport" title="导出纯演讲打印稿或分页对照练习稿 PDF">导出 PDF</button>
       <button id="btnTogglePlugins" title="查看并切换 5 类插件与热模型状态">插件中心</button>
       <button id="btnToggleSettings">配置 / DIY</button>
+      <button id="btnSyncPptx" title="先自动保存稿件与陌生词库，再检测并增量同步源 PPTX 改动">检测 PPT</button>
       <button id="btnThemeToggle" class="icon-btn" title="切换浅色 / 深色主题">◐</button>
-      <button id="btnRefresh" class="icon-btn" title="同步最新状态">↻</button>
+      <button id="btnRefresh" class="icon-btn" title="刷新状态并检测源 PPTX 更新">↻</button>
     </div>
 
     <div class="drawer" id="exportDrawer">
@@ -943,6 +964,18 @@
       </div>
       <div class="modal-body" id="guideModalBody"></div>
       <div class="modal-foot" id="guideModalFoot"></div>
+    </div>
+  </div>
+  <div class="pptx-update-toast" id="pptxUpdateToast" role="status" aria-live="polite" aria-label="PPTX 更新提示">
+    <div class="pptx-toast-head">
+      <span>发现源 PPTX 更新</span>
+      <span class="badge ok">已自动保存</span>
+    </div>
+    <div class="pptx-toast-msg" id="pptxToastSummary">检测到外部 PPTX 文件已变动，是否立即增量更新？</div>
+    <div class="pptx-toast-meta" id="pptxToastMeta">已先备份当前讲稿与陌生词库；未改动页讲稿与生词将自动保留。</div>
+    <div class="pptx-toast-actions">
+      <button id="btnPptxToastNo" type="button">暂不</button>
+      <button id="btnPptxToastYes" type="button" class="primary">是，增量更新</button>
     </div>
   </div>
   <script>/*__APP_BUNDLE_JS__*/</script>

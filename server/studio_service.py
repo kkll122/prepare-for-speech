@@ -20,7 +20,7 @@ from core.lexicon_engine import LexiconEngine
 from core.pdf_exporter import export_printable_pdf, parse_slide_range, resolve_export_languages
 from core.plugin_registry import PluginRegistry
 from core.polish_context import build_polish_packet
-from core.ppt_parser import parse_pptx_to_deck
+from core.ppt_parser import check_pptx_source_update, parse_pptx_to_deck, sync_pptx_deck
 from core.state_store import StateStore, now_iso, safe_slug
 from core.trans_registry import TransRegistry
 from core.tts_bridge import (
@@ -49,6 +49,7 @@ class StudioService:
             "has_image": bool(slide.get("image_path") and Path(slide["image_path"]).exists()),
             "has_en": bool((slide.get("scripts") or {}).get("en", "").strip()),
             "has_zh": bool((slide.get("scripts") or {}).get("zh", "").strip()),
+            "source_updated": bool(slide.get("source_updated", False)),
             "script_sources": slide.get("script_sources") or {},
         }
 
@@ -142,6 +143,7 @@ class StudioService:
                 "deck_lang_profile": deck.get("deck_lang_profile", {}),
                 "render_status": deck.get("render_status", "not_available"),
                 "render_detail": deck.get("render_detail", ""),
+                "last_synced_at": deck.get("last_synced_at", ""),
                 "slides_outline": slide_list,
             },
             "current_slide": cur_slide,
@@ -226,6 +228,72 @@ class StudioService:
         dst = self.store.uploads_dir / safe_name
         dst.write_bytes(raw)
         return self.import_pptx(str(dst), deck_name=Path(filename).stem, render_images=render_images)
+
+    def check_pptx_update(self, deck_id: str = "") -> dict[str, Any]:
+        deck = self.store.load_deck(deck_id or None)
+        if not deck:
+            return {"ok": True, "available": False, "changed": False, "reason": "no_deck"}
+        res = check_pptx_source_update(deck, self.store)
+        res["state_rev"] = self.store.get_state_rev(deck["deck_id"])
+        return res
+
+    def autosave_and_check_update(
+        self,
+        deck_id: str = "",
+        slide_index: int = 1,
+        scripts_map: dict[str, str] | None = None,
+        source_lang: str = "",
+        target_lang: str = "",
+        reason: str = "timer_5min",
+    ) -> dict[str, Any]:
+        """Step 1: Flush dirty scripts + persist autosave snapshot (scripts & vocab). Step 2: Lightweight PPTX diff check."""
+        deck = self.store.load_deck(deck_id or None)
+        flushed_slide = False
+        if deck and isinstance(scripts_map, dict) and deck.get("slides"):
+            slides = deck["slides"]
+            idx = max(1, min(len(slides), int(slide_index or 1)))
+            s = slides[idx - 1]
+            dirty = False
+            for lcode, ltxt in scripts_map.items():
+                lc = str(lcode or "").strip()
+                if lc and ltxt is not None:
+                    new_val = str(ltxt)
+                    old_val = str((s.get("scripts") or {}).get(lc) or "")
+                    if new_val != old_val:
+                        s.setdefault("scripts", {})[lc] = new_val
+                        s.setdefault("script_sources", {})[lc] = "manual_edit"
+                        dirty = True
+            if source_lang and source_lang.strip() and deck.get("source_lang") != source_lang.strip():
+                deck["source_lang"] = source_lang.strip()
+                deck["primary_slot"] = source_lang.strip()
+                dirty = True
+            if target_lang and target_lang.strip() and deck.get("target_lang") != target_lang.strip():
+                deck["target_lang"] = target_lang.strip()
+                dirty = True
+            if dirty:
+                self.store.save_deck(deck)
+                flushed_slide = True
+
+        did = deck["deck_id"] if deck else (deck_id or None)
+        autosave = self.store.write_autosave_snapshot(did, reason=reason)
+        autosave["flushed_slide"] = flushed_slide
+
+        pptx_update = (
+            check_pptx_source_update(deck, self.store)
+            if deck
+            else {"ok": True, "available": False, "changed": False, "reason": "no_deck"}
+        )
+        return {
+            "ok": True,
+            "autosave": autosave,
+            "pptx_update": pptx_update,
+            "state_rev": self.store.get_state_rev(did),
+        }
+
+    def sync_pptx_deck(self, deck_id: str = "", render_images: bool = True) -> dict[str, Any]:
+        res = sync_pptx_deck(deck_id=deck_id, store=self.store, render_images=render_images)
+        res["state_rev"] = self.store.get_state_rev(res["deck_id"])
+        return res
 
     def update_slide_script(
         self,
@@ -938,6 +1006,22 @@ class StudioService:
             return self.import_pptx(str(a["file_path"]), str(a.get("deck_name") or ""), bool(a.get("render_images", True)), str(a.get("target_lang") or ""))
         if tool == "app_upload_pptx_base64":
             return self.upload_pptx_base64(str(a["filename"]), str(a["data_base64"]), bool(a.get("render_images", True)))
+        if tool == "app_check_pptx_update":
+            return self.check_pptx_update(deck_id=str(a.get("deck_id") or ""))
+        if tool == "app_autosave_and_check_update":
+            return self.autosave_and_check_update(
+                deck_id=str(a.get("deck_id") or ""),
+                slide_index=int(a.get("slide_index") or 1),
+                scripts_map=a.get("scripts_map"),
+                source_lang=str(a.get("source_lang") or ""),
+                target_lang=str(a.get("target_lang") or ""),
+                reason=str(a.get("reason") or "timer_5min"),
+            )
+        if tool == "app_sync_pptx_deck":
+            return self.sync_pptx_deck(
+                deck_id=str(a.get("deck_id") or ""),
+                render_images=bool(a.get("render_images", True)),
+            )
         if tool == "app_save_slide_scripts":
             return self.update_slide_script(
                 deck_id=str(a["deck_id"]),

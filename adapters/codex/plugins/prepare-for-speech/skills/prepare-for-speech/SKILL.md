@@ -29,7 +29,7 @@ Core guarantees:
    - `ArrowUp` / `ArrowDown` stream smoothly block-by-block through the current slide's spoken chunks and automatically flow into the previous slide's last block or next slide's first block at boundaries; `Enter` reads the active block.
    - `ArrowLeft` / `ArrowRight` seek the Qwen3-TTS audio `-5s` / `+5s` (never flip slides); `Space` toggles play/pause.
    - **Language-Aware Printable PDF Export (`export_printable_pdf`)**: Coupled directly to the active `trans` model card's selected languages (not hardcoded to EN/ZH). Export either `single_lang` (alias `pure_en`; A4 portrait continuous script in `primary_lang` separated by `_____ PAGE XX / NN _____` banners) or `bilingual_handout` (A4 landscape paginated practice sheets pairing 16:9 slide preview + `companion_lang` + `primary_lang`). Supports optional `auto_translate_missing=True` to fill missing slides via the active translation model card. Both modes automatically bold unfamiliar & advanced vocabulary and render minimal-unit shaded pills for mathematical/numerical/parameter/standard-code objects.
-   - **Every studio option is open to the main agent** via 30 public MCP tools with automatic live sync (`state_rev`) to the open right pane.
+   - **Every studio option is open to the main agent** via 32 public MCP tools with automatic live sync (`state_rev`), 5-minute auto-save snapshots (scripts + unfamiliar/familiar vocab), and lightweight external `.pptx` change detection / incremental sync (`check_pptx_update`, `sync_pptx_deck`).
 
 ## Dependencies
 
@@ -60,6 +60,8 @@ Core guarantees:
 - `get_studio_state(deck_id?, slide_index?)` — Read full studio state (decks, active slide, language, model card, endpoint, system prompts, TTS defaults/status, lexicon packs, unfamiliar vocab).
 - `get_deck_slides(deck_id?, start_slide=1, end_slide=0, include_raw_text=True, include_scripts=True)` — Read hard-parsed slide text/notes & scripts across any range.
 - `import_pptx(file_path, deck_name?, render_images?, target_lang?)` — Deterministic hard-parse + EN/ZH routing.
+- `check_pptx_update(deck_id?)` — Lightweight read-only external `.pptx` change check (0-byte `stat` fast-path → SHA-256 → OOXML slide diff, no rendering).
+- `sync_pptx_deck(deck_id?, render_images=True)` — Pre-sync autosave checkpoint + lossless incremental sync keeping the same `deck_id`, preserving edited/polished scripts, and remapping shifted vocab slide numbers.
 - `update_slide_script(deck_id, slide_index, en_text?, zh_text?, extra_lang_code?, extra_lang_text?, target_lang?, assigned_slot?, source_tag?)` — Implant/update one slide and live-refresh right pane.
 - `batch_update_slides(deck_id, updates, target_lang?, source_tag?)` — Batch-implant translations/scripts/slots for multiple slides or whole deck in one call.
 - `translate_or_draft_slide(deck_id, slide_index, source_lang?, target_lang?, mode?, card_id?)` — Local/API translation or oral draft with glossary injection.

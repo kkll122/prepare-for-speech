@@ -22,7 +22,7 @@ from typing import Any
 
 from pptx import Presentation
 
-from .state_store import StateStore, now_iso, safe_slug, subprocess_no_window_kwargs
+from .state_store import StateStore, atomic_write_json, now_iso, read_json_safe, safe_slug, subprocess_no_window_kwargs
 
 
 def detect_libreoffice() -> str | None:
@@ -315,43 +315,23 @@ def _compose_baseline_script_from_slide(title: str, blocks: list[dict[str, Any]]
     return "\n\n".join(parts).strip(), "slide_text_extracted"
 
 
-def parse_pptx_to_deck(
-    pptx_path: str | Path,
-    store: StateStore,
-    deck_name: str | None = None,
-    render_images: bool = True,
-    target_lang: str | None = None,
-) -> dict[str, Any]:
-    """Hard-parse a .pptx file into a persisted Deck record with auto EN/ZH slot assignment."""
-    src = Path(pptx_path).expanduser().resolve()
-    if not src.exists() or not src.is_file():
-        raise FileNotFoundError(f"PPTX file not found: {src}")
-    if src.suffix.lower() != ".pptx":
-        raise ValueError(f"Only .pptx files are supported (got '{src.suffix}').")
+def compute_slide_fingerprint(slide_like: dict[str, Any]) -> str:
+    """Deterministic lightweight content fingerprint for slide-level incremental diffing."""
+    payload = "\n|\n".join([
+        str(slide_like.get("title") or "").strip(),
+        str(slide_like.get("raw_text") or "").strip(),
+        str(slide_like.get("speaker_notes") or "").strip(),
+        str(int(slide_like.get("shape_count") or 0)),
+        str(int(slide_like.get("image_count") or 0)),
+        "1" if slide_like.get("hidden") else "0",
+    ])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
-    file_hash = sha256_file(src)
-    short_hash = file_hash[:10]
-    base_slug = safe_slug(deck_name or src.stem, max_len=40)
-    deck_id = f"{base_slug}-{short_hash}"
-    deck_root = store.deck_dir(deck_id)
-    slides_img_dir = deck_root / "slides_img"
 
-    prs = Presentation(str(src))
-    slide_width_pt = round(float(prs.slide_width) / 12700.0, 1) if prs.slide_width else 960.0
-    slide_height_pt = round(float(prs.slide_height) / 12700.0, 1) if prs.slide_height else 540.0
-
-    # Render images if requested (skip re-rendering if identical hash already rendered all slides)
-    expected_count = len(prs.slides)
-    existing_pngs = sorted(slides_img_dir.glob("slide_*.png")) if slides_img_dir.exists() else []
-    if not render_images:
-        render_status, png_paths, render_detail = "skipped", [], "render_images=False"
-    elif len(existing_pngs) == expected_count and expected_count > 0:
-        render_status, png_paths, render_detail = "rendered", existing_pngs, "reused_cached_pngs"
-    else:
-        render_status, png_paths, render_detail = _render_pptx_to_pngs(src, slides_img_dir)
-
+def _extract_raw_slides(prs: Presentation, png_paths: list[Path] | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     raw_slides: list[dict[str, Any]] = []
     all_deck_text_chunks: list[str] = []
+    pngs = png_paths or []
 
     for idx, slide in enumerate(prs.slides, 1):
         blocks, tables, img_count = _extract_shapes_recursive(slide.shapes)
@@ -386,10 +366,9 @@ def parse_pptx_to_deck(
 
         lang_prof = detect_language_profile(combined_text)
         baseline_text, baseline_source = _compose_baseline_script_from_slide(title, blocks, tables, notes)
+        img_path = str(pngs[idx - 1]) if idx - 1 < len(pngs) else None
 
-        img_path = str(png_paths[idx - 1]) if idx - 1 < len(png_paths) else None
-
-        raw_slides.append({
+        rec: dict[str, Any] = {
             "index": idx,
             "code": f"P{idx:02d}",
             "title": title or f"Slide {idx}",
@@ -404,7 +383,102 @@ def parse_pptx_to_deck(
             "lang_profile": lang_prof,
             "baseline_text": baseline_text,
             "baseline_source": baseline_source,
-        })
+        }
+        rec["slide_fingerprint"] = compute_slide_fingerprint(rec)
+        raw_slides.append(rec)
+    return raw_slides, all_deck_text_chunks
+
+
+def _match_slides_incremental(
+    old_slides: list[dict[str, Any]],
+    new_raw: list[dict[str, Any]],
+) -> tuple[dict[int, tuple[dict[str, Any], str]], list[int], list[int], list[int], int]:
+    """Match new slides against old slides by exact fingerprint first, then in-place index fallback.
+
+    Returns:
+        matches: {new_idx: (old_slide, match_kind)} where match_kind in ('unchanged', 'modified')
+        unchanged_idxs, updated_idxs, added_idxs, removed_count
+    """
+    old_by_fp: dict[str, list[dict[str, Any]]] = {}
+    old_by_idx: dict[int, dict[str, Any]] = {}
+    for os_item in old_slides:
+        oidx = int(os_item.get("index") or 0)
+        old_by_idx[oidx] = os_item
+        fp = str(os_item.get("slide_fingerprint") or compute_slide_fingerprint(os_item))
+        old_by_fp.setdefault(fp, []).append(os_item)
+
+    used_old_idxs: set[int] = set()
+    matches: dict[int, tuple[dict[str, Any], str]] = {}
+    unchanged_idxs: list[int] = []
+    updated_idxs: list[int] = []
+    added_idxs: list[int] = []
+
+    # Pass 1: exact content fingerprint match (handles insertions/deletions/reordering cleanly)
+    for rs in new_raw:
+        nidx = int(rs["index"])
+        fp = rs["slide_fingerprint"]
+        cands = [o for o in old_by_fp.get(fp, []) if int(o.get("index") or 0) not in used_old_idxs]
+        if cands:
+            cands.sort(key=lambda o: abs(int(o.get("index") or 0) - nidx))
+            picked = cands[0]
+            used_old_idxs.add(int(picked.get("index") or 0))
+            matches[nidx] = (picked, "unchanged")
+            unchanged_idxs.append(nidx)
+
+    # Pass 2: in-place modified slide match by identical index
+    for rs in new_raw:
+        nidx = int(rs["index"])
+        if nidx in matches:
+            continue
+        cand = old_by_idx.get(nidx)
+        if cand is not None and nidx not in used_old_idxs:
+            used_old_idxs.add(nidx)
+            matches[nidx] = (cand, "modified")
+            updated_idxs.append(nidx)
+        else:
+            added_idxs.append(nidx)
+
+    removed_count = max(0, len(old_slides) - len(used_old_idxs))
+    return matches, sorted(unchanged_idxs), sorted(updated_idxs), sorted(added_idxs), removed_count
+
+
+def parse_pptx_to_deck(
+    pptx_path: str | Path,
+    store: StateStore,
+    deck_name: str | None = None,
+    render_images: bool = True,
+    target_lang: str | None = None,
+) -> dict[str, Any]:
+    """Hard-parse a .pptx file into a persisted Deck record with auto EN/ZH slot assignment."""
+    src = Path(pptx_path).expanduser().resolve()
+    if not src.exists() or not src.is_file():
+        raise FileNotFoundError(f"PPTX file not found: {src}")
+    if src.suffix.lower() != ".pptx":
+        raise ValueError(f"Only .pptx files are supported (got '{src.suffix}').")
+
+    st = src.stat()
+    file_hash = sha256_file(src)
+    short_hash = file_hash[:10]
+    base_slug = safe_slug(deck_name or src.stem, max_len=40)
+    deck_id = f"{base_slug}-{short_hash}"
+    deck_root = store.deck_dir(deck_id)
+    slides_img_dir = deck_root / "slides_img"
+
+    prs = Presentation(str(src))
+    slide_width_pt = round(float(prs.slide_width) / 12700.0, 1) if prs.slide_width else 960.0
+    slide_height_pt = round(float(prs.slide_height) / 12700.0, 1) if prs.slide_height else 540.0
+
+    # Render images if requested (skip re-rendering if identical hash already rendered all slides)
+    expected_count = len(prs.slides)
+    existing_pngs = sorted(slides_img_dir.glob("slide_*.png")) if slides_img_dir.exists() else []
+    if not render_images:
+        render_status, png_paths, render_detail = "skipped", [], "render_images=False"
+    elif len(existing_pngs) == expected_count and expected_count > 0:
+        render_status, png_paths, render_detail = "rendered", existing_pngs, "reused_cached_pngs"
+    else:
+        render_status, png_paths, render_detail = _render_pptx_to_pngs(src, slides_img_dir)
+
+    raw_slides, all_deck_text_chunks = _extract_raw_slides(prs, png_paths)
 
     # Deck-level binary language classification (EN vs ZH preset slot)
     deck_lang = detect_language_profile("\n\n".join(all_deck_text_chunks))
@@ -451,6 +525,8 @@ def parse_pptx_to_deck(
             "raw_text": rs["raw_text"],
             "image_path": rs["image_path"],
             "lang_profile": rs["lang_profile"],
+            "slide_fingerprint": rs["slide_fingerprint"],
+            "source_updated": False,
             "assigned_slot": slot,
             "scripts": scripts,
             "script_sources": script_sources,
@@ -464,6 +540,8 @@ def parse_pptx_to_deck(
         "source_path": str(src),
         "source_filename": src.name,
         "source_sha256": file_hash,
+        "source_mtime_ns": int(st.st_mtime_ns),
+        "source_size": int(st.st_size),
         "slide_width_pt": slide_width_pt,
         "slide_height_pt": slide_height_pt,
         "slide_count": len(slides_final),
@@ -477,3 +555,309 @@ def parse_pptx_to_deck(
         "slides": slides_final,
     }
     return store.save_deck(deck)
+
+
+def check_pptx_source_update(deck: dict[str, Any], store: StateStore) -> dict[str, Any]:
+    """Ultra-lightweight 3-tier check (mtime+size -> SHA-256 -> OOXML slide diff; zero image rendering)."""
+    src_raw = str(deck.get("source_path") or "").strip()
+    if not src_raw:
+        return {"ok": True, "available": False, "changed": False, "reason": "no_source_path", "check_mode": "none"}
+    src = Path(src_raw)
+    if not src.is_file():
+        return {
+            "ok": True,
+            "available": False,
+            "changed": False,
+            "reason": "source_missing_or_moved",
+            "source_path": src_raw,
+            "check_mode": "stat_missing",
+        }
+
+    st = src.stat()
+    cur_mtime = int(st.st_mtime_ns)
+    cur_size = int(st.st_size)
+    old_mtime = deck.get("source_mtime_ns")
+    old_size = deck.get("source_size")
+    old_sha = str(deck.get("source_sha256") or "")
+
+    # Tier 1: O(1) stat fast-path (reads 0 bytes!)
+    if old_mtime is not None and old_size is not None and int(old_mtime) == cur_mtime and int(old_size) == cur_size:
+        return {
+            "ok": True,
+            "available": True,
+            "changed": False,
+            "check_mode": "stat_fast",
+            "deck_id": deck["deck_id"],
+            "source_path": str(src),
+            "source_sha256": old_sha,
+        }
+
+    # Tier 2: SHA-256 verification
+    new_sha = sha256_file(src)
+    if old_sha and new_sha == old_sha:
+        # File was touched/re-saved with identical bytes -> update stat cache cleanly
+        deck["source_mtime_ns"] = cur_mtime
+        deck["source_size"] = cur_size
+        atomic_write_json(store.deck_json_path(deck["deck_id"]), deck)
+        return {
+            "ok": True,
+            "available": True,
+            "changed": False,
+            "check_mode": "sha256_same",
+            "deck_id": deck["deck_id"],
+            "source_path": str(src),
+            "source_sha256": new_sha,
+        }
+
+    # Tier 3: Lightweight OOXML slide diff (pure python-pptx, zero rendering!)
+    old_slides = deck.get("slides") or []
+    try:
+        prs = Presentation(str(src))
+        new_raw, _ = _extract_raw_slides(prs, None)
+        _, unchanged_idxs, updated_idxs, added_idxs, removed_cnt = _match_slides_incremental(old_slides, new_raw)
+    except Exception as exc:
+        return {
+            "ok": True,
+            "available": True,
+            "changed": True,
+            "check_mode": "sha256_changed_ooxml_busy",
+            "deck_id": deck["deck_id"],
+            "source_path": str(src),
+            "old_sha256": old_sha,
+            "new_sha256": new_sha,
+            "old_slide_count": len(old_slides),
+            "new_slide_count": len(old_slides),
+            "unchanged_slides": [],
+            "updated_slides": [],
+            "added_slides": [],
+            "removed_slide_count": 0,
+            "summary": f"检测到源 PPTX 文件有变动（{src.name}），可点击更新同步最新内容。",
+            "detail": str(exc),
+        }
+
+    parts: list[str] = []
+    if updated_idxs:
+        parts.append(f"改动 {len(updated_idxs)} 页")
+    if added_idxs:
+        parts.append(f"新增 {len(added_idxs)} 页")
+    if removed_cnt:
+        parts.append(f"删减 {removed_cnt} 页")
+    if not parts:
+        parts.append("版式/样式或媒体已更新")
+    summary = f"检测到源 PPTX 已更新（共 {len(new_raw)} 页：" + "、".join(parts) + f"，{len(unchanged_idxs)} 页未变）"
+
+    return {
+        "ok": True,
+        "available": True,
+        "changed": True,
+        "check_mode": "ooxml_light_diff",
+        "deck_id": deck["deck_id"],
+        "source_path": str(src),
+        "source_filename": src.name,
+        "old_sha256": old_sha,
+        "new_sha256": new_sha,
+        "old_slide_count": len(old_slides),
+        "new_slide_count": len(new_raw),
+        "unchanged_slides": unchanged_idxs,
+        "updated_slides": updated_idxs,
+        "added_slides": added_idxs,
+        "removed_slide_count": removed_cnt,
+        "summary": summary,
+    }
+
+
+def _remap_vocab_slide_indices(store: StateStore, deck_id: str, old_to_new: dict[int, int]) -> int:
+    """Update slide_index / slide_code references in unfamiliar & familiar stores when slides shift positions."""
+    shifted = {k: v for k, v in old_to_new.items() if k != v}
+    if not shifted:
+        return 0
+    remapped = 0
+    for path in (store.unfamiliar_vocab_path, store.familiar_sentences_path):
+        data = read_json_safe(path)
+        if not isinstance(data, dict) or not isinstance(data.get("entries"), dict):
+            continue
+        dirty = False
+        for entry in data["entries"].values():
+            if isinstance(entry, dict) and entry.get("deck_id") == deck_id:
+                old_i = int(entry.get("slide_index") or 0)
+                if old_i in shifted:
+                    new_i = shifted[old_i]
+                    entry["slide_index"] = new_i
+                    entry["slide_code"] = f"P{new_i:02d}"
+                    dirty = True
+                    remapped += 1
+        if dirty:
+            data["updated_at"] = now_iso()
+            atomic_write_json(path, data)
+    return remapped
+
+
+def sync_pptx_deck(
+    deck_id: str,
+    store: StateStore,
+    render_images: bool = True,
+) -> dict[str, Any]:
+    """Incrementally sync an existing deck from its modified source .pptx while preserving polished scripts & vocab."""
+    deck = store.load_deck(deck_id or None)
+    if not deck:
+        raise FileNotFoundError(f"Deck not found: {deck_id or '(active)'}")
+    src_raw = str(deck.get("source_path") or "").strip()
+    if not src_raw:
+        raise ValueError("Active deck has no bound source_path to sync from.")
+    src = Path(src_raw).expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Source PPTX not found: {src}")
+
+    # Always write a full pre-sync recovery checkpoint of scripts + unfamiliar/familiar vocab first!
+    backup = store.write_autosave_snapshot(deck["deck_id"], reason="pre_pptx_sync")
+
+    st = src.stat()
+    new_sha = sha256_file(src)
+    prs = Presentation(str(src))
+    slide_width_pt = round(float(prs.slide_width) / 12700.0, 1) if prs.slide_width else deck.get("slide_width_pt", 960.0)
+    slide_height_pt = round(float(prs.slide_height) / 12700.0, 1) if prs.slide_height else deck.get("slide_height_pt", 540.0)
+
+    deck_root = store.deck_dir(deck["deck_id"])
+    slides_img_dir = deck_root / "slides_img"
+    if not render_images:
+        render_status, png_paths, render_detail = "skipped", [], "render_images=False"
+    else:
+        render_status, png_paths, render_detail = _render_pptx_to_pngs(src, slides_img_dir)
+        # Clean up stale slide PNGs beyond new slide count
+        if slides_img_dir.exists():
+            valid_names = {p.name for p in png_paths}
+            for old_png in slides_img_dir.glob("slide_*.png"):
+                if old_png.name not in valid_names:
+                    try:
+                        old_png.unlink()
+                    except OSError:
+                        pass
+
+    new_raw, all_chunks = _extract_raw_slides(prs, png_paths)
+    old_slides = deck.get("slides") or []
+    matches, unchanged_idxs, updated_idxs, added_idxs, removed_cnt = _match_slides_incremental(old_slides, new_raw)
+
+    deck_lang = detect_language_profile("\n\n".join(all_chunks))
+    primary_slot = str(deck.get("primary_slot") or deck_lang["primary_slot"])
+
+    slides_final: list[dict[str, Any]] = []
+    old_to_new: dict[int, int] = {}
+    preserved_scripts_count = 0
+
+    for rs in new_raw:
+        nidx = int(rs["index"])
+        slot = rs["lang_profile"]["primary_slot"] if rs["lang_profile"]["detected_script"] != "empty" else primary_slot
+        other_slot = "zh" if slot == "en" else "en"
+        matched = matches.get(nidx)
+
+        if matched:
+            prev, kind = matched
+            old_to_new[int(prev.get("index") or nidx)] = nidx
+            prev_scripts = dict(prev.get("scripts") or {})
+            prev_sources = dict(prev.get("script_sources") or {})
+            scripts: dict[str, str] = {"en": prev_scripts.get("en", ""), "zh": prev_scripts.get("zh", "")}
+            for k, v in prev_scripts.items():
+                if k not in scripts:
+                    scripts[k] = v
+            script_sources = dict(prev_sources)
+
+            if kind == "unchanged":
+                if not scripts.get(slot):
+                    scripts[slot] = rs["baseline_text"]
+                    script_sources[slot] = f"hard_parse:{rs['baseline_source']}"
+                if any(str(v or "").strip() for v in scripts.values()):
+                    preserved_scripts_count += 1
+                src_updated_flag = False
+            else:
+                # Modified slide: auto-refresh strictly untouched hard_parse slots, NEVER wipe manual/agent/trans edits!
+                prev_slot_src = str(script_sources.get(slot) or "")
+                if not scripts.get(slot) or prev_slot_src.startswith("hard_parse:") or prev_slot_src == "pending_generation":
+                    scripts[slot] = rs["baseline_text"]
+                    script_sources[slot] = f"hard_parse:{rs['baseline_source']}"
+                else:
+                    preserved_scripts_count += 1
+                if other_slot not in script_sources and not scripts.get(other_slot):
+                    script_sources[other_slot] = "pending_generation"
+                src_updated_flag = True
+
+            slides_final.append({
+                "index": nidx,
+                "code": rs["code"],
+                "title": rs["title"],
+                "hidden": rs["hidden"],
+                "shape_count": rs["shape_count"],
+                "image_count": rs["image_count"],
+                "text_blocks": rs["text_blocks"],
+                "tables": rs["tables"],
+                "speaker_notes": rs["speaker_notes"],
+                "raw_text": rs["raw_text"],
+                "image_path": rs["image_path"] or (prev.get("image_path") if kind == "unchanged" else None),
+                "lang_profile": rs["lang_profile"],
+                "slide_fingerprint": rs["slide_fingerprint"],
+                "source_updated": src_updated_flag,
+                "assigned_slot": prev.get("assigned_slot") or slot,
+                "scripts": scripts,
+                "script_sources": script_sources,
+                "vocab": prev.get("vocab") if kind == "unchanged" else None,
+            })
+        else:
+            scripts = {"en": "", "zh": ""}
+            scripts[slot] = rs["baseline_text"]
+            script_sources = {
+                slot: f"hard_parse:{rs['baseline_source']}",
+                other_slot: "pending_generation",
+            }
+            slides_final.append({
+                "index": nidx,
+                "code": rs["code"],
+                "title": rs["title"],
+                "hidden": rs["hidden"],
+                "shape_count": rs["shape_count"],
+                "image_count": rs["image_count"],
+                "text_blocks": rs["text_blocks"],
+                "tables": rs["tables"],
+                "speaker_notes": rs["speaker_notes"],
+                "raw_text": rs["raw_text"],
+                "image_path": rs["image_path"],
+                "lang_profile": rs["lang_profile"],
+                "slide_fingerprint": rs["slide_fingerprint"],
+                "source_updated": True,
+                "assigned_slot": slot,
+                "scripts": scripts,
+                "script_sources": script_sources,
+                "vocab": None,
+            })
+
+    remapped_vocab = _remap_vocab_slide_indices(store, deck["deck_id"], old_to_new)
+
+    deck["source_sha256"] = new_sha
+    deck["source_mtime_ns"] = int(st.st_mtime_ns)
+    deck["source_size"] = int(st.st_size)
+    deck["slide_width_pt"] = slide_width_pt
+    deck["slide_height_pt"] = slide_height_pt
+    deck["slide_count"] = len(slides_final)
+    deck["deck_lang_profile"] = deck_lang
+    deck["render_status"] = render_status
+    deck["render_detail"] = render_detail
+    deck["last_synced_at"] = now_iso()
+    deck["slides"] = slides_final
+    store.save_deck(deck)
+
+    return {
+        "ok": True,
+        "deck_id": deck["deck_id"],
+        "deck_name": deck.get("deck_name", deck["deck_id"]),
+        "old_slide_count": len(old_slides),
+        "new_slide_count": len(slides_final),
+        "unchanged_slides": unchanged_idxs,
+        "updated_slides": updated_idxs,
+        "added_slides": added_idxs,
+        "removed_slide_count": removed_cnt,
+        "preserved_scripts_count": preserved_scripts_count,
+        "remapped_vocab_refs": remapped_vocab,
+        "render_status": render_status,
+        "render_detail": render_detail,
+        "source_sha256": new_sha,
+        "backup_path": backup.get("recovery_path") or backup.get("snapshot_path"),
+        "synced_at": deck["last_synced_at"],
+    }

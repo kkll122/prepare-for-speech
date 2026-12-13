@@ -131,6 +131,51 @@ def create_mcp_server(data_dir: str | None = None) -> _MCPServer:
             return _make_tool_result(f"import_pptx failed: {exc}", {"ok": False, "error": str(exc)}, is_error=True)
 
     @mcp.tool(
+        name="check_pptx_update",
+        title="Lightweight Check for External PPTX Changes",
+        description=(
+            "Check whether the bound source .pptx file has changed on disk without re-rendering images "
+            "(O(1) stat fast-path -> SHA-256 verification -> lightweight OOXML slide diff; strictly read-only on .pptx)."
+        ),
+        meta=PANE_META,
+    )
+    def check_pptx_update(deck_id: str = "") -> mcp_types.CallToolResult:
+        try:
+            res = svc.check_pptx_update(deck_id=deck_id)
+            if not res.get("available"):
+                msg = f"PPTX update check skipped: {res.get('reason', 'not_available')}."
+            elif res.get("changed"):
+                msg = str(res.get("summary") or f"Source PPTX changed ({res.get('check_mode')}).")
+            else:
+                msg = f"Source PPTX is up to date ({res.get('check_mode', 'unchanged')})."
+            return _make_tool_result(msg, res)
+        except Exception as exc:
+            return _make_tool_result(f"check_pptx_update failed: {exc}", {"ok": False, "error": str(exc)}, is_error=True)
+
+    @mcp.tool(
+        name="sync_pptx_deck",
+        title="Incrementally Sync Modified PPTX into Existing Deck",
+        description=(
+            "Save a pre-sync autosave checkpoint (scripts + unfamiliar/familiar vocab), then incrementally sync an "
+            "externally modified source .pptx into the same deck_id: preserves polished/manual scripts and remaps "
+            "shifted slide indices in vocabulary stores while refreshing untouched hard-parsed slides and previews."
+        ),
+        meta=PANE_META,
+    )
+    def sync_pptx_deck_tool(deck_id: str = "", render_images: bool = True) -> mcp_types.CallToolResult:
+        try:
+            res = svc.sync_pptx_deck(deck_id=deck_id, render_images=render_images)
+            msg = (
+                f"Incrementally synced '{res['deck_name']}' ({res['old_slide_count']}->{res['new_slide_count']} slides): "
+                f"unchanged={len(res['unchanged_slides'])}, updated={len(res['updated_slides'])}, "
+                f"added={len(res['added_slides'])}, removed={res['removed_slide_count']}, "
+                f"preserved_scripts={res['preserved_scripts_count']}, remapped_vocab={res['remapped_vocab_refs']}."
+            )
+            return _make_tool_result(msg, {"action": "sync_pptx_deck", "slide_index": 1, **res})
+        except Exception as exc:
+            return _make_tool_result(f"sync_pptx_deck failed: {exc}", {"ok": False, "error": str(exc)}, is_error=True)
+
+    @mcp.tool(
         name="get_studio_state",
         title="Inspect Full Studio State & Backend Config",
         description=(
@@ -928,6 +973,35 @@ def create_mcp_server(data_dir: str | None = None) -> _MCPServer:
     @mcp.tool(name="app_upload_pptx_base64", meta=APP_ONLY_META)
     def app_upload_pptx_base64(filename: str, data_base64: str, render_images: bool = True) -> mcp_types.CallToolResult:
         return _app_call("app_upload_pptx_base64", {"filename": filename, "data_base64": data_base64, "render_images": render_images})
+
+    @mcp.tool(name="app_check_pptx_update", meta=APP_ONLY_META)
+    def app_check_pptx_update(deck_id: str = "") -> mcp_types.CallToolResult:
+        return _app_call("app_check_pptx_update", {"deck_id": deck_id})
+
+    @mcp.tool(name="app_autosave_and_check_update", meta=APP_ONLY_META)
+    def app_autosave_and_check_update(
+        deck_id: str = "",
+        slide_index: int = 1,
+        scripts_map: dict[str, str] | None = None,
+        source_lang: str = "",
+        target_lang: str = "",
+        reason: str = "timer_5min",
+    ) -> mcp_types.CallToolResult:
+        return _app_call(
+            "app_autosave_and_check_update",
+            {
+                "deck_id": deck_id,
+                "slide_index": slide_index,
+                "scripts_map": scripts_map,
+                "source_lang": source_lang,
+                "target_lang": target_lang,
+                "reason": reason,
+            },
+        )
+
+    @mcp.tool(name="app_sync_pptx_deck", meta=APP_ONLY_META)
+    def app_sync_pptx_deck(deck_id: str = "", render_images: bool = True) -> mcp_types.CallToolResult:
+        return _app_call("app_sync_pptx_deck", {"deck_id": deck_id, "render_images": render_images})
 
     @mcp.tool(name="app_save_slide_scripts", meta=APP_ONLY_META)
     def app_save_slide_scripts(

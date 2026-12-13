@@ -1,12 +1,12 @@
 # Prepare for Speech (`prepare-for-speech`)
 
-**Current Pre-release: `v0.2.0-beta.1` (`0.2.0b1`)**
+**Current Pre-release: `v0.2.0-beta.2` (`0.2.0b2`)**
 
 Cross-host MCP App & side-pane workbench that turns any PowerPoint (`.pptx`) deck into a bilingual speaking, vocabulary, printable-handout, and shadowing rehearsal studio — **strictly read-only** on your source `.pptx`.
 
 ## Highlights
 
-- **Deterministic PPTX Hard-Parse (Read-Only)**: Extracts titles, text frames, tables, and speaker notes via `python-pptx`; renders 16:9 previews via PowerPoint COM (Windows) or isolated-profile LibreOffice + PyMuPDF (Windows / macOS / Linux), honestly degrading to `not_available` if no renderer is installed.
+- **Deterministic PPTX Hard-Parse & Incremental Sync (Read-Only)**: Extracts titles, text frames, tables, and speaker notes via `python-pptx`; renders 16:9 previews via PowerPoint COM (Windows) or isolated-profile LibreOffice + PyMuPDF (Windows / macOS / Linux), honestly degrading to `not_available` if no renderer is installed. Includes **5-minute auto-save** (scripts + unfamiliar/familiar vocab), save-first lightweight external `.pptx` diff detection, a non-intrusive bottom-right update prompt (`检测 PPT` / `↻`), and lossless incremental syncing that preserves polished scripts and remaps shifted vocab slide indices.
 - **Updatable Translation Model Cards (`model_card_v1`)**: Works with local OpenAI-compatible servers (e.g., LM Studio `HY-MT1.5`), commercial BYOK APIs (env-var names only — plaintext keys rejected), or direct agent-powered drafting & **Deep Polish** (`±1` adjacent slide images + `±5` slides narrative context).
 - **Multi-Backend TTS with Graceful Fallbacks**:
   1. `qwen3_local` — High-fidelity local GPU/MPS synthesis (`Qwen3-TTS-12Hz-1.7B-CustomVoice`, bundled server in `server/tts_server.py`, CUDA / Apple Silicon MPS / CPU).
@@ -43,7 +43,7 @@ Cross-host MCP App & side-pane workbench that turns any PowerPoint (`.pptx`) dec
 | **ZCode (`Z.ai`)** | `adapters/zcode/plugins/` | Native `.zcode-plugin` + `ui.surfaces[]` | `prepare-for-speech-install --target zcode` (then paste printed `zcode-marketplace` dir in ZCode UI) |
 | **DSH NEXT** | `adapters/dsh/dsh-prepare-for-speech/` | Cordis bundle + `sidebarRight` web panel | `prepare-for-speech-install --target dsh` |
 
-## Quick Install (`v0.2.0-beta.1`)
+## Quick Install (`v0.2.0-beta.2`)
 
 ```bash
 # 1. Core install (cross-platform wheel or source checkout, Python >= 3.10, zero GPU required)

@@ -69,7 +69,7 @@ def resolve_data_dir(override: str | Path | None = None) -> Path:
         xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
         base = Path(xdg) / "prepare-for-speech"
     base.mkdir(parents=True, exist_ok=True)
-    for sub in ("decks", "model_cards", "lexicons", "plugins", "polish_packets", "tts_cache", "locks", "uploads", "exports"):
+    for sub in ("decks", "model_cards", "lexicons", "plugins", "polish_packets", "tts_cache", "locks", "uploads", "exports", "autosave"):
         (base / sub).mkdir(parents=True, exist_ok=True)
     return base
 
@@ -202,6 +202,7 @@ class StateStore:
         self.locks_dir = self.data_dir / "locks"
         self.uploads_dir = self.data_dir / "uploads"
         self.exports_dir = self.data_dir / "exports"
+        self.autosave_dir = self.data_dir / "autosave"
 
     def get_config(self) -> dict[str, Any]:
         cfg = read_json_safe(self.config_path, {})
@@ -270,6 +271,43 @@ class StateStore:
                 })
         out.sort(key=lambda x: x.get("updated_at", ""), reverse=True)
         return out
+
+    def write_autosave_snapshot(self, deck_id: str | None = None, reason: str = "timer_5min") -> dict[str, Any]:
+        """Atomically persist a combined checkpoint of active deck scripts + unfamiliar & familiar vocab."""
+        self.autosave_dir.mkdir(parents=True, exist_ok=True)
+        deck = self.load_deck(deck_id)
+        unf = read_json_safe(self.unfamiliar_vocab_path, {})
+        fam = read_json_safe(self.familiar_sentences_path, {})
+        ts = now_iso()
+        did = deck["deck_id"] if isinstance(deck, dict) and deck.get("deck_id") else "global"
+        payload = {
+            "schema_version": "autosave_snapshot_v1",
+            "saved_at": ts,
+            "reason": reason,
+            "deck_id": did,
+            "deck": deck,
+            "unfamiliar_vocab": unf,
+            "familiar_sentences": fam,
+        }
+        latest_path = self.autosave_dir / f"{safe_slug(did, 48)}_latest.json"
+        atomic_write_json(latest_path, payload)
+        # Keep a distinct pre-sync recovery copy right before modifying a deck from external PPTX updates
+        recovery_path = None
+        if reason == "pre_pptx_sync":
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            recovery_path = self.autosave_dir / f"{safe_slug(did, 36)}_presync_{stamp}.json"
+            atomic_write_json(recovery_path, payload)
+        return {
+            "ok": True,
+            "saved_at": ts,
+            "reason": reason,
+            "deck_id": did,
+            "slide_count": len((deck or {}).get("slides") or []),
+            "unfamiliar_count": len((unf.get("entries") or {}) if isinstance(unf, dict) else []),
+            "familiar_sentence_count": len((fam.get("entries") or {}) if isinstance(fam, dict) else []),
+            "snapshot_path": str(latest_path),
+            "recovery_path": str(recovery_path) if recovery_path else None,
+        }
 
     def get_state_rev(self, deck_id: str | None = None) -> str:
         """Fast mtime-based revision fingerprint so side-pane UI auto-syncs after main-agent edits."""

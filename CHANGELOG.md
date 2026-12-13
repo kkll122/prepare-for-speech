@@ -2,6 +2,17 @@
 
 All notable changes to `prepare-for-speech` are documented in this file.
 
+## [0.2.0-beta.2] - 2026-12-13
+
+Incremental update introducing 5-minute automatic persistence (scripts + unfamiliar/familiar vocabulary), lightweight external `.pptx` change detection, non-intrusive bottom-right update prompts, and lossless incremental slide syncing (`PEP 440: 0.2.0b2`, `SemVer: 0.2.0-beta.2`).
+
+### New Features
+- **5-Minute Periodic Auto-Save Snapshots (`core/state_store.py`)**: Every 5 minutes (and before manual checks or incremental sync), flushes current editor changes and persists a combined recovery checkpoint of slide scripts, unfamiliar vocabulary (`unfamiliar_vocab.json`), and familiar sentences (`familiar_sentences.json`) under `<data-dir>/autosave/`.
+- **Save-First Lightweight PPTX Change Detection (`core/ppt_parser.py`)**: Runs a 3-tier read-only check after saving: `O(1)` `mtime_ns + size` fast-path (0 bytes read when unchanged) → SHA-256 verification → pure `python-pptx` slide-fingerprint OOXML diff with zero image rendering during polling.
+- **Non-Intrusive Floating Update Prompt & Manual Refresh (`ui_src/index.html`, `ui_src/app.ts`)**: When external `.pptx` edits are detected, displays a compact floating dialog in the bottom-right corner without dimming or blocking the slide viewer (`是，增量更新` / `暂不`). Also adds a topbar **检测 PPT** button and hooks the `↻` refresh button for on-demand save + check.
+- **Lossless Incremental PPTX Sync (`sync_pptx_deck`)**: Keeps the exact same `deck_id`, writes a timestamped pre-sync recovery snapshot first, matches unchanged slides by content fingerprint, preserves all manual / agent-polished / translated scripts on both unchanged and modified slides, auto-refreshes untouched `hard_parse:*` slots, remaps shifted slide numbers in unfamiliar & familiar vocabulary stores, and refreshes rendered slide previews.
+- **New Public MCP Tools (32 total)**: Added `check_pptx_update` and `sync_pptx_deck` (plus app-only `app_autosave_and_check_update`, `app_check_pptx_update`, and `app_sync_pptx_deck`).
+
 ## [0.2.0-beta.1] - 2026-12-13
 
 First public cross-platform & cross-host beta release (`PEP 440: 0.2.0b1`, `SemVer: 0.2.0-beta.1`).

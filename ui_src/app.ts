@@ -28,7 +28,14 @@ let unfamiliarWords: AnyObj[] = [];
 let familiarSentences: AnyObj[] = [];
 let lastStateRev = "";
 let pollTimer: number | null = null;
+let autosaveTimer: number | null = null;
+let autosaveInFlight = false;
+let dismissedPptxSha = "";
+let pendingPptxUpdate: AnyObj | null = null;
+const AUTOSAVE_INTERVAL_MS = 5 * 60 * 1000;
 let saveTimer: number | null = null;
+let saveInFlight = false;
+let importInFlight = false;
 let wordClickTimer: number | null = null;
 let blockClickTimer: number | null = null;
 let wordActionInFlight = false;
@@ -1318,7 +1325,7 @@ async function loadBootstrap(deckId = "", slideIndex = 1, silent = false, blockP
 
     const slideSel = $<HTMLSelectElement>("slideSelect");
     slideSel.innerHTML = (deck.slides_outline || [])
-      .map((s: AnyObj) => `<option value="${Number(s.index)}" ${s.index === curSlideIdx ? "selected" : ""}>${escHtml(s.code)} · ${escHtml(String(s.title || "").slice(0, 32))}</option>`)
+      .map((s: AnyObj) => `<option value="${Number(s.index)}" ${s.index === curSlideIdx ? "selected" : ""}>${escHtml(s.code)} · ${escHtml(String(s.title || "").slice(0, 32))}${s.source_updated ? " · 源已更新" : ""}</option>`)
       .join("");
 
     $<HTMLButtonElement>("btnPrev").disabled = curSlideIdx <= 1;
@@ -1353,7 +1360,7 @@ async function loadBootstrap(deckId = "", slideIndex = 1, silent = false, blockP
 }
 
 function isUserTypingInEditor(): boolean {
-  if (saveTimer !== null) return true;
+  if (saveTimer !== null || saveInFlight || importInFlight || autosaveInFlight) return true;
   const ae = document.activeElement as HTMLElement | null;
   if (!ae) return false;
   const tag = (ae.tagName || "").toUpperCase();
@@ -1378,35 +1385,193 @@ function startAutoSyncPoller() {
   window.addEventListener("focus", () => { checkRev(); });
 }
 
+function hidePptxUpdateToast() {
+  const box = document.getElementById("pptxUpdateToast");
+  if (box) box.classList.remove("open");
+}
+
+function showPptxUpdateToast(updateInfo: AnyObj, savedHint = "") {
+  const box = document.getElementById("pptxUpdateToast");
+  if (!box) return;
+  pendingPptxUpdate = updateInfo;
+  const sumEl = document.getElementById("pptxToastSummary");
+  const metaEl = document.getElementById("pptxToastMeta");
+  const yesBtn = document.getElementById("btnPptxToastYes") as HTMLButtonElement | null;
+  if (sumEl) {
+    sumEl.textContent = (updateInfo.summary || "检测到外部源 PPTX 已更新") + "，是否立即增量更新？";
+  }
+  if (metaEl) {
+    metaEl.textContent =
+      (savedHint || "已先自动保存稿件与陌生词库") + "；未改动页的润色稿与生词页码将自动保留。";
+  }
+  if (yesBtn) {
+    yesBtn.disabled = false;
+    yesBtn.textContent = "是，增量更新";
+  }
+  box.classList.add("open");
+}
+
+function collectCurrentEditorScripts(): AnyObj | null {
+  if (!curDeckId || !state?.current_slide) return null;
+  const enEl = document.getElementById("enEditor") as HTMLTextAreaElement | null;
+  const zhEl = document.getElementById("zhEditor") as HTMLTextAreaElement | null;
+  if (!enEl || !zhEl) return null;
+  const pLang = getPrimaryLang();
+  const cLang = getCompanionLang();
+  return { [pLang]: enEl.value, [cLang]: zhEl.value };
+}
+
+async function runAutosaveAndCheckUpdate(trigger: "timer" | "manual", forceShowPrompt = false) {
+  if (autosaveInFlight) return;
+  autosaveInFlight = true;
+  try {
+    if (saveTimer !== null) {
+      window.clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    const scriptsMap = collectCurrentEditorScripts();
+    const res = await callTool("app_autosave_and_check_update", {
+      deck_id: curDeckId,
+      slide_index: curSlideIdx,
+      scripts_map: scriptsMap,
+      source_lang: curSourceLang,
+      target_lang: curTargetLang,
+      reason: trigger === "timer" ? "timer_5min" : "manual_check",
+    });
+    if (res?.state_rev) lastStateRev = res.state_rev;
+
+    const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const upd = res?.pptx_update || {};
+    const autoInfo = res?.autosave || {};
+    const savedHint = `已自动保存稿件与陌生词库（${autoInfo.unfamiliar_count ?? 0} 词 · ${nowTime}）`;
+
+    if (upd.changed) {
+      const sha = String(upd.new_sha256 || "");
+      if (forceShowPrompt || !sha || sha !== dismissedPptxSha) {
+        showPptxUpdateToast(upd, savedHint);
+      }
+      if (trigger === "manual") {
+        setStatus(`${savedHint} · 发现源 PPTX 更新，可在右下角确认更新`, "warn");
+      }
+    } else {
+      hidePptxUpdateToast();
+      if (trigger === "manual") {
+        if (!curDeckId) {
+          setStatus(`${savedHint}`, "ok");
+        } else if (upd.available === false) {
+          const missMsg = upd.reason === "source_missing" ? "源 PPTX 原路径不可访问" : "当前项目未绑定外部 PPTX 路径";
+          setStatus(`${savedHint} · ${missMsg}`, "warn");
+        } else {
+          setStatus(`${savedHint} · 源 PPTX 无变动`, "ok");
+        }
+      } else if (!isUserTypingInEditor()) {
+        setStatus(`⏱ ${savedHint}${curDeckId ? " · 源 PPTX 无变动" : ""}`, "ok");
+      }
+    }
+  } catch (err: any) {
+    if (trigger === "manual") {
+      setStatus(`自动保存 / 检测 PPT 更新失败：${err?.message || err}`, "err");
+    }
+  } finally {
+    autosaveInFlight = false;
+  }
+}
+
+async function applyIncrementalPptxSync() {
+  if (!curDeckId) return;
+  const yesBtn = document.getElementById("btnPptxToastYes") as HTMLButtonElement | null;
+  const noBtn = document.getElementById("btnPptxToastNo") as HTMLButtonElement | null;
+  if (yesBtn) {
+    yesBtn.disabled = true;
+    yesBtn.textContent = "增量同步中...";
+  }
+  if (noBtn) noBtn.disabled = true;
+  setStatus("正在备份并增量同步源 PPTX（保留已编辑讲稿与陌生词库）...");
+  try {
+    const res = await callTool("app_sync_pptx_deck", {
+      deck_id: curDeckId,
+      render_images: true,
+    });
+    if (res?.state_rev) lastStateRev = res.state_rev;
+    dismissedPptxSha = "";
+    pendingPptxUpdate = null;
+    hidePptxUpdateToast();
+    const targetSlide = Math.max(1, Math.min(curSlideIdx, Number(res.new_slide_count || 1)));
+    await loadBootstrap(curDeckId, targetSlide, true, "keep");
+    await loadSlideImage(curDeckId, targetSlide);
+    const updCnt = (res.updated_slides || []).length;
+    const addCnt = (res.added_slides || []).length;
+    const remCnt = Number(res.removed_slide_count || 0);
+    const vocabRemap = Number(res.remapped_vocab_refs || 0);
+    setStatus(
+      `✅ 已增量同步 PPTX（${res.old_slide_count}→${res.new_slide_count} 页 · 改动 ${updCnt} / 新增 ${addCnt} / 删减 ${remCnt} · 保留 ${res.preserved_scripts_count ?? 0} 页讲稿${vocabRemap ? ` · 校正 ${vocabRemap} 条生词页码` : ""}）`,
+      "ok"
+    );
+  } catch (err: any) {
+    if (yesBtn) {
+      yesBtn.disabled = false;
+      yesBtn.textContent = "是，增量更新";
+    }
+    setStatus(`增量同步 PPTX 失败：${err?.message || err}`, "err");
+  } finally {
+    if (noBtn) noBtn.disabled = false;
+  }
+}
+
+function startAutosaveAndUpdateMonitor() {
+  if (autosaveTimer !== null) return;
+  autosaveTimer = window.setInterval(() => {
+    runAutosaveAndCheckUpdate("timer", false);
+  }, AUTOSAVE_INTERVAL_MS);
+}
+
+async function saveCurrentSlideScriptsNow(silent = false): Promise<void> {
+  if (!curDeckId || !state?.current_slide) return;
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  saveInFlight = true;
+  try {
+    const pLang = getPrimaryLang();
+    const cLang = getCompanionLang();
+    const pText = $<HTMLTextAreaElement>("enEditor").value;
+    const cText = $<HTMLTextAreaElement>("zhEditor").value;
+    const payload: AnyObj = {
+      deck_id: curDeckId,
+      slide_index: curSlideIdx,
+      scripts_map: { [pLang]: pText, [cLang]: cText },
+      source_lang: curSourceLang,
+      target_lang: curTargetLang,
+    };
+    const res = await callTool("app_save_slide_scripts", payload);
+    if (state?.current_slide?.scripts) {
+      state.current_slide.scripts[pLang] = pText;
+      state.current_slide.scripts[cLang] = cText;
+    }
+    if (res.state_rev) lastStateRev = res.state_rev;
+    if (res.vocab) renderVocab(res.vocab);
+    if (!silent) setStatus(`已自动保存 ${res.code}（${pLang}/${cLang}）讲稿修改`, "ok");
+  } catch (err: any) {
+    if (!silent) setStatus(`自动保存失败：${err.message}`, "err");
+  } finally {
+    saveInFlight = false;
+  }
+}
+
+async function flushPendingScriptSave(): Promise<void> {
+  if (saveTimer !== null) {
+    await saveCurrentSlideScriptsNow(true);
+  }
+}
+
 function scheduleSave() {
   if (!curDeckId) return;
   updateWordCounters();
-  if (saveTimer) window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(async () => {
+  if (saveTimer !== null) window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
     saveTimer = null;
-    try {
-      const pLang = getPrimaryLang();
-      const cLang = getCompanionLang();
-      const pText = $<HTMLTextAreaElement>("enEditor").value;
-      const cText = $<HTMLTextAreaElement>("zhEditor").value;
-      const payload: AnyObj = {
-        deck_id: curDeckId,
-        slide_index: curSlideIdx,
-        scripts_map: { [pLang]: pText, [cLang]: cText },
-        source_lang: curSourceLang,
-        target_lang: curTargetLang,
-      };
-      const res = await callTool("app_save_slide_scripts", payload);
-      if (state?.current_slide?.scripts) {
-        state.current_slide.scripts[pLang] = pText;
-        state.current_slide.scripts[cLang] = cText;
-      }
-      if (res.state_rev) lastStateRev = res.state_rev;
-      if (res.vocab) renderVocab(res.vocab);
-      setStatus(`已自动保存 ${res.code}（${pLang}/${cLang}）讲稿修改`, "ok");
-    } catch (err: any) {
-      setStatus(`自动保存失败：${err.message}`, "err");
-    }
+    saveCurrentSlideScriptsNow(false);
   }, 550);
 }
 
@@ -2033,7 +2198,25 @@ function wireEvents() {
       document.documentElement.dataset.theme = next;
     };
   }
-  $("btnRefresh").onclick = () => loadBootstrap(curDeckId, curSlideIdx, false, "keep");
+  $("btnSyncPptx").onclick = () => {
+    if (!curDeckId) {
+      openImportGuideModal("检测源 PPTX 更新");
+      return;
+    }
+    runAutosaveAndCheckUpdate("manual", true);
+  };
+  $("btnPptxToastYes").onclick = () => applyIncrementalPptxSync();
+  $("btnPptxToastNo").onclick = () => {
+    dismissedPptxSha = String(pendingPptxUpdate?.new_sha256 || "");
+    hidePptxUpdateToast();
+    setStatus("已暂缓更新，稿件与陌生词库已先自动保存；随时可点「检测 PPT」或 ↻ 手动更新。", "ok");
+  };
+  $("btnRefresh").onclick = async () => {
+    await loadBootstrap(curDeckId, curSlideIdx, false, "keep");
+    if (curDeckId) {
+      await runAutosaveAndCheckUpdate("manual", true);
+    }
+  };
 
   $("pdfModeSelect").onchange = () => {
     $("pdfCompanionWrap").style.display = $<HTMLSelectElement>("pdfModeSelect").value === "bilingual_handout" ? "inline-flex" : "none";
@@ -2139,19 +2322,33 @@ function wireEvents() {
     }
   };
 
-  $("deckSelect").onchange = () => {
+  $("deckSelect").onchange = async () => {
+    await flushPendingScriptSave();
     const did = $<HTMLSelectElement>("deckSelect").value;
+    dismissedPptxSha = "";
+    pendingPptxUpdate = null;
+    hidePptxUpdateToast();
     callTool("app_configure_backend", { active_deck_id: did }).catch(() => {});
     loadBootstrap(did, 1, false, "first");
   };
-  $("slideSelect").onchange = () => loadBootstrap(curDeckId, parseInt($<HTMLSelectElement>("slideSelect").value, 10), false, "first");
-  $("btnPrev").onclick = () => {
-    $("btnPrev").blur?.();
-    if (curSlideIdx > 1) loadBootstrap(curDeckId, curSlideIdx - 1, false, "first");
+  $("slideSelect").onchange = async () => {
+    const nextIdx = parseInt($<HTMLSelectElement>("slideSelect").value, 10);
+    await flushPendingScriptSave();
+    loadBootstrap(curDeckId, nextIdx, false, "first");
   };
-  $("btnNext").onclick = () => {
+  $("btnPrev").onclick = async () => {
+    $("btnPrev").blur?.();
+    if (curSlideIdx > 1) {
+      await flushPendingScriptSave();
+      loadBootstrap(curDeckId, curSlideIdx - 1, false, "first");
+    }
+  };
+  $("btnNext").onclick = async () => {
     $("btnNext").blur?.();
-    if (state?.deck && curSlideIdx < state.deck.slide_count) loadBootstrap(curDeckId, curSlideIdx + 1, false, "first");
+    if (state?.deck && curSlideIdx < state.deck.slide_count) {
+      await flushPendingScriptSave();
+      loadBootstrap(curDeckId, curSlideIdx + 1, false, "first");
+    }
   };
 
   // Global keyboard shortcuts:
@@ -2210,6 +2407,7 @@ function wireEvents() {
     const p = $<HTMLInputElement>("pptxPathInput").value.trim();
     if (!p) return setStatus("请输入 .pptx 绝对路径。", "warn");
     setStatus("正在硬解析 PPTX 并渲染预览图（首次渲染约 3–10 秒）...");
+    importInFlight = true;
     try {
       const res = await callTool("app_import_pptx", {
         file_path: p,
@@ -2220,6 +2418,8 @@ function wireEvents() {
       if (res.render_status === "not_available") openRendererGuideModal();
     } catch (err: any) {
       setStatus(`导入失败：${err.message}`, "err");
+    } finally {
+      importInFlight = false;
     }
   };
 
@@ -2229,6 +2429,7 @@ function wireEvents() {
     setStatus(`正在读取并硬解析 ${file.name}...`);
     const reader = new FileReader();
     reader.onload = async () => {
+      importInFlight = true;
       try {
         const b64 = String(reader.result || "").split(",")[1] || "";
         const res = await callTool("app_upload_pptx_base64", {
@@ -2241,6 +2442,8 @@ function wireEvents() {
         if (res.render_status === "not_available") openRendererGuideModal();
       } catch (err: any) {
         setStatus(`文件导入失败：${err.message}`, "err");
+      } finally {
+        importInFlight = false;
       }
     };
     reader.readAsDataURL(file);
@@ -2612,7 +2815,7 @@ async function boot() {
   if (!isLocalFacade) {
     try {
       const app = new App(
-        { name: "Prepare for Speech", version: "0.1.0" },
+        { name: "Prepare for Speech", version: "0.2.0-beta.2" },
         { availableDisplayModes: ["inline", "fullscreen"] },
         { autoResize: false }
       );
@@ -2645,6 +2848,7 @@ async function boot() {
       $("modeBadge").className = "badge ok";
       await loadBootstrap("", 1);
       startAutoSyncPoller();
+      startAutosaveAndUpdateMonitor();
       return;
     } catch (err: any) {
       if (!isHttpProto) {
@@ -2661,6 +2865,7 @@ async function boot() {
   $("modeBadge").className = "badge";
   await loadBootstrap("", 1);
   startAutoSyncPoller();
+  startAutosaveAndUpdateMonitor();
 }
 
 boot();

@@ -1,6 +1,6 @@
 {
   "name": "prepare-for-speech",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.2",
   "description": "Prepare for Speech: hard-parse PPTX decks, draft/polish bilingual speeches via updatable trans model cards, separate pluggable lexicons, and shadow with multi-backend TTS in an interactive MCP App side panel.",
   "author": {
     "name": "Prepare for Speech Contributors"

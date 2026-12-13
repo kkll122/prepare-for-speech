@@ -69,7 +69,7 @@ def create_http_app(data_dir: str | None = None) -> FastAPI:
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault(
             "Content-Security-Policy",
-            "frame-ancestors 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*",
+            "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*",
         )
         return resp
 

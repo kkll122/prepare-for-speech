@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 from core.audio_calibrator import calibrate_and_encode, probe_calibration_capabilities
 from core.lexicon_engine import LexiconEngine
 from core.polish_context import build_polish_packet
-from core.ppt_parser import detect_language_profile, parse_pptx_to_deck
+from core.ppt_parser import detect_language_profile, parse_pptx_to_deck, sha256_file
 from core.state_store import StateStore
 from core.trans_registry import FileRateLimiter, TransRegistry
 from core.tts_bridge import TtsBridge
@@ -397,6 +397,7 @@ def test_mcp_stdio_handshake_and_app_resource(tmp_dir: Path) -> None:
                 # Verify ALL main-agent tools are public (NOT app-only)
                 required_public = [
                     "open_studio", "get_studio_state", "get_deck_slides", "import_pptx",
+                    "check_pptx_update", "sync_pptx_deck",
                     "update_slide_script", "batch_update_slides", "translate_or_draft_slide",
                     "build_polish_context", "configure_studio_backend", "register_trans_model_card",
                     "configure_trans_provider", "probe_trans_provider", "extract_slide_vocab",
@@ -758,7 +759,7 @@ def test_cross_platform_compatibility(tmp_dir: Path) -> None:
     import scripts.install_adapters as inst
 
     # 1. Version alignment across Python core & all 4 host adapter manifests
-    assert __version__ == "0.2.0-beta.1" and PEP440_VERSION == "0.2.0b1"
+    assert __version__ == "0.2.0-beta.2" and PEP440_VERSION == "0.2.0b2"
     for manifest_rel in (
         "ui_src/package.json",
         "adapters/antigravity/plugin.json",
@@ -883,6 +884,134 @@ def test_security_boundaries(tmp_dir: Path) -> None:
     print("[PASS] test_security_boundaries (anti-CSRF 403, anti-DNS-rebinding 403, URL scheme guard, PDF HTML XSS escaping verified)")
 
 
+def test_autosave_and_incremental_pptx_sync(tmp_dir: Path) -> None:
+    svc = StudioService(tmp_dir / "inc_sync_data")
+    pptx_file = tmp_dir / "evolving_talk.pptx"
+
+    def _write_deck(slides_spec: list[tuple[str, str]]) -> None:
+        prs = Presentation()
+        for title, body in slides_spec:
+            sl = prs.slides.add_slide(prs.slide_layouts[1])
+            sl.shapes.title.text = title
+            sl.placeholders[1].text = body
+        prs.save(str(pptx_file))
+
+    _write_deck([
+        ("Intro v1", "Initial conference opening."),
+        ("Results v1", "Baseline accuracy is 82 percent."),
+        ("Conclusion Stable", "Deterministic checks prevent engineering errors."),
+    ])
+    imp = svc.import_pptx(str(pptx_file), render_images=False)
+    did = imp["deck_id"]
+    assert imp["slide_count"] == 3
+
+    # Polish slide 1 (agent_polished), leave slide 2 untouched (hard_parse), manually edit slide 3 + add vocab
+    svc.update_slide_script(
+        deck_id=did,
+        slide_index=1,
+        en_text="Polished opening speech for slide one.",
+        zh_text="第 1 页润色后中文开场白。",
+        source_tag="agent_polished",
+    )
+    svc.update_slide_script(
+        deck_id=did,
+        slide_index=3,
+        en_text="My manual conclusion speech.",
+        source_tag="manual_edit",
+    )
+    svc.lexicon.add_unfamiliar_word(
+        term="cavitation",
+        deck_id=did,
+        slide_index=3,
+        slide_code="P03",
+        context_sentence="Deterministic checks prevent cavitation errors.",
+    )
+    svc.lexicon.toggle_familiar_sentence(
+        text="My manual conclusion speech.",
+        deck_id=did,
+        slide_index=3,
+        slide_code="P03",
+        lang_code="en",
+    )
+
+    # 1. Simulate 5-min timer: save FIRST (flushing slide 3 editor), then lightweight stat check -> unchanged!
+    chk1 = svc.dispatch_app_call(
+        "app_autosave_and_check_update",
+        {
+            "deck_id": did,
+            "slide_index": 3,
+            "scripts_map": {"en": "My manual conclusion speech (autosaved).", "zh": ""},
+            "source_lang": "en",
+            "target_lang": "zh",
+            "reason": "timer_5min",
+        },
+    )
+    assert chk1["ok"] is True
+    assert chk1["autosave"]["ok"] is True and chk1["autosave"]["flushed_slide"] is True
+    snap_path = Path(chk1["autosave"]["snapshot_path"])
+    assert snap_path.exists()
+    snap = json.loads(snap_path.read_text(encoding="utf-8"))
+    assert snap["deck"]["slides"][2]["scripts"]["en"] == "My manual conclusion speech (autosaved)."
+    assert any(v.get("term") == "cavitation" for v in (snap["unfamiliar_vocab"].get("entries") or {}).values())
+    assert chk1["pptx_update"]["changed"] is False and chk1["pptx_update"]["check_mode"] == "stat_fast"
+
+    # 2. Externally modify the source PPTX on disk (edit P01, edit P02, insert new P03, shift stable Conclusion 3 -> 4)
+    _write_deck([
+        ("Intro v2 Updated", "Updated conference opening with new chart."),
+        ("Results v2 Updated", "Improved accuracy reaches 96.5 percent."),
+        ("Inserted Discussion", "New Q&A preparation slide."),
+        ("Conclusion Stable", "Deterministic checks prevent engineering errors."),
+    ])
+    sha_before_sync = sha256_file(pptx_file)
+
+    chk2 = svc.dispatch_app_call("app_autosave_and_check_update", {"deck_id": did, "slide_index": 1, "reason": "manual_check"})
+    assert chk2["autosave"]["ok"] is True
+    upd = chk2["pptx_update"]
+    assert upd["changed"] is True and upd["check_mode"] == "ooxml_light_diff"
+    assert upd["old_slide_count"] == 3 and upd["new_slide_count"] == 4
+    assert upd["unchanged_slides"] == [4]
+    assert upd["updated_slides"] == [1, 2]
+    assert upd["added_slides"] == [3]
+
+    # 3. Apply lossless incremental sync keeping the exact same deck_id
+    synced = svc.dispatch_app_call("app_sync_pptx_deck", {"deck_id": did, "render_images": False})
+    assert synced["ok"] is True and synced["deck_id"] == did
+    assert synced["old_slide_count"] == 3 and synced["new_slide_count"] == 4
+    assert synced["remapped_vocab_refs"] == 2
+    assert Path(synced["backup_path"]).exists()
+    assert sha256_file(pptx_file) == sha_before_sync  # strictly read-only on source PPTX
+
+    deck_after = svc.store.load_deck(did)
+    assert deck_after is not None and len(deck_after["slides"]) == 4
+    s1, s2, s3, s4 = deck_after["slides"]
+    # Slide 1: modified source, polished EN+ZH scripts preserved!
+    assert "Intro v2 Updated" in s1["raw_text"] and s1["source_updated"] is True
+    assert s1["scripts"]["en"] == "Polished opening speech for slide one."
+    assert s1["scripts"]["zh"] == "第 1 页润色后中文开场白。"
+    # Slide 2: modified source, untouched hard_parse slot auto-refreshed!
+    assert "96.5 percent" in s2["scripts"]["en"] and s2["source_updated"] is True
+    # Slide 3: brand new inserted slide!
+    assert "Inserted Discussion" in s3["title"] and s3["source_updated"] is True
+    # Slide 4: shifted unchanged slide (3 -> 4), manual autosaved script preserved!
+    assert s4["title"] == "Conclusion Stable" and s4["source_updated"] is False
+    assert s4["scripts"]["en"] == "My manual conclusion speech (autosaved)."
+
+    # Vocabulary & familiar sentence slide indices remapped 3 -> 4!
+    unf = svc.lexicon.list_unfamiliar_words(deck_id=did)
+    cav = next(e for e in unf if e["key"] == "cavitation")
+    assert cav["slide_index"] == 4 and cav["slide_code"] == "P04"
+    fams = svc.lexicon.list_familiar_sentences(deck_id=did)
+    assert fams[0]["slide_index"] == 4 and fams[0]["slide_code"] == "P04"
+
+    # 4. Subsequent check is immediately clean stat_fast!
+    chk3 = svc.check_pptx_update(did)
+    assert chk3["changed"] is False and chk3["check_mode"] == "stat_fast"
+    print(
+        "[PASS] test_autosave_and_incremental_pptx_sync "
+        "(5-min autosave snapshot, stat_fast -> ooxml_light_diff, lossless incremental sync & vocab slide remapping verified)"
+    )
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="ppt_studio_test_") as td:
         tmp = Path(td)
@@ -898,6 +1027,7 @@ def main() -> None:
         test_unfamiliar_and_agent_backend(tmp)
         test_cross_platform_compatibility(tmp)
         test_security_boundaries(tmp)
+        test_autosave_and_incremental_pptx_sync(tmp)
         test_cli_subcommands(tmp, sample_en_pptx)
         test_local_http_facade(tmp)
         test_mcp_stdio_handshake_and_app_resource(tmp)
