@@ -1503,6 +1503,14 @@ def create_mcp_server(data_dir: str | None = None) -> _MCPServer:
             },
         )
 
+    @mcp.tool(name="app_copy_to_clipboard", meta=APP_ONLY_META)
+    def app_copy_to_clipboard(text: str = "", file_path: str = "") -> mcp_types.CallToolResult:
+        return _app_call("app_copy_to_clipboard", {"text": text, "file_path": file_path})
+
+    @mcp.tool(name="app_reveal_export_file", meta=APP_ONLY_META)
+    def app_reveal_export_file(file_path: str) -> mcp_types.CallToolResult:
+        return _app_call("app_reveal_export_file", {"file_path": file_path})
+
     return mcp
 
 

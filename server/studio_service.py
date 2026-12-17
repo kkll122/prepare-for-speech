@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import base64
+import ctypes
 import io
 import json
+import shutil
+import struct
+import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +26,7 @@ from core.pdf_exporter import export_printable_pdf, parse_slide_range, resolve_e
 from core.plugin_registry import PluginRegistry
 from core.polish_context import build_polish_packet
 from core.ppt_parser import check_pptx_source_update, parse_pptx_to_deck, sync_pptx_deck
-from core.state_store import StateStore, now_iso, safe_slug
+from core.state_store import StateStore, now_iso, safe_slug, subprocess_no_window_kwargs
 from core.trans_registry import TransRegistry
 from core.tts_bridge import (
     QWEN3_TTS_LANGUAGES,
@@ -39,6 +44,7 @@ class StudioService:
         self.lexicon = LexiconEngine(self.store)
         self.tts = TtsBridge(self.store)
         self.plugins = PluginRegistry(self.store, self.tts, self.trans, self.lexicon)
+        self._exported_pdf_paths: set[str] = set()
 
     def _slide_summary(self, slide: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -991,9 +997,146 @@ class StudioService:
             slide_range=slide_range,
             return_base64=return_base64,
         )
+        if res.get("ok") and res.get("pdf_path"):
+            try:
+                self._exported_pdf_paths.add(str(Path(res["pdf_path"]).resolve()))
+            except OSError:
+                pass
         res["auto_translated_count"] = auto_translated_count
         res["auto_translate_errors"] = auto_translate_errors
         return res
+
+    def _resolve_allowed_export_pdf(self, file_path: str) -> Path:
+        raw = str(file_path or "").strip()
+        if not raw:
+            raise ValueError("file_path is required.")
+        p = Path(raw).expanduser().resolve()
+        if p.suffix.lower() != ".pdf" or not p.is_file():
+            raise FileNotFoundError(f"Exported PDF not found: {raw}")
+        exports_root = self.store.exports_dir.resolve()
+        allowed = str(p) in self._exported_pdf_paths
+        if not allowed:
+            try:
+                p.relative_to(exports_root)
+                allowed = True
+            except ValueError:
+                allowed = False
+        if not allowed:
+            raise PermissionError("Only PDFs inside the plugin exports directory or exported in this session are allowed.")
+        return p
+
+    @staticmethod
+    def _win32_set_clipboard(fmt: int, payload: bytes) -> None:
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+        kernel32.GlobalAlloc.restype = ctypes.c_void_p
+        kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalUnlock.restype = ctypes.c_int
+        kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalFree.restype = ctypes.c_void_p
+        user32.OpenClipboard.argtypes = [ctypes.c_void_p]
+        user32.OpenClipboard.restype = ctypes.c_int
+        user32.EmptyClipboard.argtypes = []
+        user32.EmptyClipboard.restype = ctypes.c_int
+        user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+        user32.SetClipboardData.restype = ctypes.c_void_p
+        user32.CloseClipboard.argtypes = []
+        user32.CloseClipboard.restype = ctypes.c_int
+
+        opened = False
+        for _ in range(8):
+            if user32.OpenClipboard(None):
+                opened = True
+                break
+            time.sleep(0.025)
+        if not opened:
+            raise OSError("Windows clipboard is temporarily locked by another application.")
+        hmem = None
+        try:
+            user32.EmptyClipboard()
+            hmem = kernel32.GlobalAlloc(0x0042, len(payload))  # GMEM_MOVEABLE | GMEM_ZEROINIT
+            if not hmem:
+                raise MemoryError("GlobalAlloc failed for clipboard payload.")
+            ptr = kernel32.GlobalLock(hmem)
+            if not ptr:
+                raise MemoryError("GlobalLock failed for clipboard payload.")
+            try:
+                ctypes.memmove(ptr, payload, len(payload))
+            finally:
+                kernel32.GlobalUnlock(hmem)
+            if not user32.SetClipboardData(fmt, hmem):
+                raise OSError("SetClipboardData failed.")
+            hmem = None  # Ownership transferred to Windows clipboard
+        finally:
+            if hmem:
+                kernel32.GlobalFree(hmem)
+            user32.CloseClipboard()
+
+    def copy_to_clipboard(self, text: str = "", file_path: str = "") -> dict[str, Any]:
+        """Native OS clipboard helper used as fallback when sandboxed MCP App iframes block navigator.clipboard."""
+        if str(file_path or "").strip():
+            p = self._resolve_allowed_export_pdf(file_path)
+            if sys.platform == "win32":
+                # DROPFILES header (20 bytes, fWide=1) + double-NUL-terminated UTF-16LE path
+                header = struct.pack("<IiiII", 20, 0, 0, 0, 1)
+                data = header + (str(p) + "\0\0").encode("utf-16-le")
+                self._win32_set_clipboard(15, data)  # CF_HDROP
+                return {"ok": True, "kind": "file", "backend": "win32_cf_hdrop", "file_path": str(p)}
+            if sys.platform == "darwin":
+                escaped = str(p).replace("\\", "\\\\").replace('"', '\\"')
+                subprocess.run(
+                    ["osascript", "-e", f'set the clipboard to POSIX file "{escaped}"'],
+                    check=True,
+                    capture_output=True,
+                    timeout=5,
+                )
+                return {"ok": True, "kind": "file", "backend": "macos_osascript", "file_path": str(p)}
+            uri_payload = (p.as_uri() + "\r\n").encode("utf-8")
+            if shutil.which("wl-copy"):
+                subprocess.run(["wl-copy", "--type", "text/uri-list"], input=uri_payload, check=True, capture_output=True, timeout=5)
+                return {"ok": True, "kind": "file", "backend": "linux_wl_copy", "file_path": str(p)}
+            if shutil.which("xclip"):
+                subprocess.run(["xclip", "-selection", "clipboard", "-t", "text/uri-list"], input=uri_payload, check=True, capture_output=True, timeout=5)
+                return {"ok": True, "kind": "file", "backend": "linux_xclip", "file_path": str(p)}
+            return {"ok": False, "error": "clipboard_file_unavailable", "detail": "No supported file clipboard backend found."}
+
+        txt = str(text or "")
+        if not txt:
+            return {"ok": False, "error": "empty_text"}
+        if len(txt) > 200_000:
+            raise ValueError("Clipboard text exceeds 200 KB safety limit.")
+        if sys.platform == "win32":
+            self._win32_set_clipboard(13, (txt + "\0").encode("utf-16-le"))  # CF_UNICODETEXT
+            return {"ok": True, "kind": "text", "backend": "win32_cf_unicodetext", "length": len(txt)}
+        if sys.platform == "darwin":
+            subprocess.run(["pbcopy"], input=txt.encode("utf-8"), check=True, capture_output=True, timeout=5)
+            return {"ok": True, "kind": "text", "backend": "macos_pbcopy", "length": len(txt)}
+        for cmd_name, argv in (
+            ("linux_wl_copy", ["wl-copy"]),
+            ("linux_xclip", ["xclip", "-selection", "clipboard"]),
+            ("linux_xsel", ["xsel", "--clipboard", "--input"]),
+        ):
+            if shutil.which(argv[0]):
+                subprocess.run(argv, input=txt.encode("utf-8"), check=True, capture_output=True, timeout=5)
+                return {"ok": True, "kind": "text", "backend": cmd_name, "length": len(txt)}
+        return {"ok": False, "error": "clipboard_unavailable", "detail": "Install wl-copy, xclip, or xsel for native clipboard support."}
+
+    def reveal_export_file(self, file_path: str) -> dict[str, Any]:
+        """Reveal an exported PDF in the OS file manager (strictly restricted to allowed export paths)."""
+        p = self._resolve_allowed_export_pdf(file_path)
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer.exe", f"/select,{p}"], close_fds=True)
+            return {"ok": True, "backend": "windows_explorer", "file_path": str(p)}
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", str(p)], start_new_session=True, **subprocess_no_window_kwargs())
+            return {"ok": True, "backend": "macos_finder", "file_path": str(p)}
+        if shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", str(p.parent)], start_new_session=True)
+            return {"ok": True, "backend": "linux_xdg_open", "file_path": str(p.parent)}
+        return {"ok": False, "error": "file_manager_unavailable", "file_path": str(p)}
 
     def dispatch_app_call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
         """Unified dispatcher for local HTTP server (mirrors MCP app-only tools 1:1)."""
@@ -1288,4 +1431,8 @@ class StudioService:
                 translate_mode=str(a.get("translate_mode") or "draft_speech"),
                 return_base64=bool(a.get("return_base64", True)),
             )
+        if tool == "app_copy_to_clipboard":
+            return self.copy_to_clipboard(text=str(a.get("text") or ""), file_path=str(a.get("file_path") or ""))
+        if tool == "app_reveal_export_file":
+            return self.reveal_export_file(file_path=str(a.get("file_path") or ""))
         raise KeyError(f"Unknown app tool: {tool}")

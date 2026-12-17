@@ -1,7 +1,7 @@
 {
   "name": "dsh-prepare-for-speech",
   "type": "module",
-  "version": "0.2.0-beta.2",
+  "version": "0.2.0-beta.3",
   "description": "Prepare for Speech (prepare-for-speech) for DeepSeek Harness: hard-parse PPTX, bilingual EN/ZH speech generation via updatable trans model cards, separated pluggable lexicons, and Qwen3-TTS right-sidebar shadowing.",
   "license": "MIT",
   "sideEffects": false,

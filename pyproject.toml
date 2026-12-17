@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prepare-for-speech"
-version = "0.2.0b2"
+version = "0.2.0b3"
 description = "Cross-host MCP App & side-pane workbench for deterministic PPTX hard-parsing, bilingual speech drafting/polishing, offline dictionary + pluggable lexicons, printable handouts, and multi-backend TTS shadowing."
 readme = "README.md"
 license = "MIT"

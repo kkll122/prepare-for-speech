@@ -1,13 +1,13 @@
 # Prepare for Speech (`prepare-for-speech`)
 
 [![CI](https://github.com/kkll122/prepare-for-speech/actions/workflows/ci.yml/badge.svg)](https://github.com/kkll122/prepare-for-speech/actions/workflows/ci.yml)
-[![Pre-release](https://img.shields.io/badge/pre--release-v0.2.0--beta.2-2563eb)](https://github.com/kkll122/prepare-for-speech/releases/tag/v0.2.0-beta.2)
+[![Pre-release](https://img.shields.io/badge/pre--release-v0.2.0--beta.3-2563eb)](https://github.com/kkll122/prepare-for-speech/releases/tag/v0.2.0-beta.3)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-059669.svg)](LICENSE)
 
 Cross-host MCP App & side-pane workbench that turns any PowerPoint (`.pptx`) deck into a bilingual speaking, vocabulary, printable-handout, and shadowing rehearsal studio — **strictly read-only** on your source `.pptx`.
 
-> **Latest Pre-release**: [`v0.2.0-beta.2` (`0.2.0b2`)](https://github.com/kkll122/prepare-for-speech/releases/tag/v0.2.0-beta.2) · [All Releases](https://github.com/kkll122/prepare-for-speech/releases) · [Changelog](CHANGELOG.md)
+> **Latest Pre-release**: [`v0.2.0-beta.3` (`0.2.0b3`)](https://github.com/kkll122/prepare-for-speech/releases/tag/v0.2.0-beta.3) · [All Releases](https://github.com/kkll122/prepare-for-speech/releases) · [Changelog](CHANGELOG.md)
 
 <p align="center">
   <img src="docs/demo.gif" alt="Prepare for Speech interactive demo: read-only PPTX workbench, zero-token offline dictionary, plugin hub, auto-save & lossless incremental PPTX sync, dark mode, and printable PDF export" width="920" />
@@ -52,11 +52,11 @@ Cross-host MCP App & side-pane workbench that turns any PowerPoint (`.pptx`) dec
 | **ZCode (`Z.ai`)** | `adapters/zcode/plugins/` | Native `.zcode-plugin` + `ui.surfaces[]` | `prepare-for-speech-install --target zcode` (then paste printed `zcode-marketplace` dir in ZCode UI) |
 | **DSH NEXT** | `adapters/dsh/dsh-prepare-for-speech/` | Cordis bundle + `sidebarRight` web panel | `prepare-for-speech-install --target dsh` |
 
-## Quick Install (`v0.2.0-beta.2`)
+## Quick Install (`v0.2.0-beta.3`)
 
 ```bash
 # 1. Core install (cross-platform wheel from Releases, Python >= 3.10, zero GPU required)
-pip install https://github.com/kkll122/prepare-for-speech/releases/download/v0.2.0-beta.2/prepare_for_speech-0.2.0b2-py3-none-any.whl
+pip install https://github.com/kkll122/prepare-for-speech/releases/download/v0.2.0-beta.3/prepare_for_speech-0.2.0b3-py3-none-any.whl
 # Or from a local source checkout:
 # pip install .
 # pip install -e .

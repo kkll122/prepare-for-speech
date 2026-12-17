@@ -705,11 +705,11 @@ async function askAgentExplainUnfamiliar(singleEntry?: AnyObj) {
       } catch {}
     }
   }
-  try {
-    await navigator.clipboard.writeText(promptText);
+  const cp = await copyTextReliably(promptText);
+  if (cp.ok) {
     setStatus(`已复制 ${list.length} 词释义指令，发给主智能体后自动同步`, "ok");
-  } catch {
-    setStatus(`请让主智能体调用 explain_unfamiliar_words 补充 ${list.length} 词`, "ok");
+  } else {
+    setStatus(`请让主智能体调用 explain_unfamiliar_words 补充 ${list.length} 词`, "warn");
   }
 }
 
@@ -1583,12 +1583,58 @@ function closeGuideModal() {
   $("guideModalFoot").innerHTML = "";
 }
 
-async function copyCmdText(cmd: string, feedback?: string) {
+function flashBtnLabel(btn: HTMLElement | null, tempLabel: string, ms = 1800) {
+  if (!btn) return;
+  const orig = btn.dataset.origLabel || btn.textContent || "";
+  btn.dataset.origLabel = orig;
+  btn.textContent = tempLabel;
+  window.setTimeout(() => {
+    if (document.body.contains(btn)) btn.textContent = orig;
+  }, ms);
+}
+
+async function copyTextReliably(text: string): Promise<{ ok: boolean; method: string }> {
+  const val = String(text ?? "");
+  if (!val) return { ok: false, method: "empty" };
+  // Tier 1: Standard Clipboard API (may be blocked inside sandboxed MCP App iframes)
   try {
-    await navigator.clipboard.writeText(cmd);
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(val);
+      return { ok: true, method: "clipboard_api" };
+    }
+  } catch {}
+  // Tier 2: Hidden readonly textarea + execCommand('copy')
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = val;
+    ta.readOnly = true;
+    ta.style.position = "fixed";
+    ta.style.left = "0";
+    ta.style.top = "0";
+    ta.style.opacity = "0";
+    ta.style.pointerEvents = "none";
+    document.body.appendChild(ta);
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, val.length);
+    const copied = Boolean(document.execCommand && document.execCommand("copy"));
+    ta.remove();
+    if (copied) return { ok: true, method: "exec_command" };
+  } catch {}
+  // Tier 3: Native OS clipboard via local app-only backend tool (works inside strict sandboxed iframes!)
+  try {
+    const res = await callTool("app_copy_to_clipboard", { text: val });
+    if (res?.ok) return { ok: true, method: String(res.backend || "native_backend") };
+  } catch {}
+  return { ok: false, method: "none" };
+}
+
+async function copyCmdText(cmd: string, feedback?: string) {
+  const cp = await copyTextReliably(cmd);
+  if (cp.ok) {
     setStatus(feedback || `已复制命令：${cmd}`, "ok");
-  } catch {
-    setStatus(`命令：${cmd}`, "ok");
+  } else {
+    setStatus(`无法自动写入剪贴板，请手动复制：${cmd}`, "warn");
   }
 }
 
@@ -2159,11 +2205,11 @@ async function triggerDeepPolish() {
     try {
       window.parent?.postMessage({ type: "prepare-for-speech:polish", packet: pkt, prompt: promptText }, "*");
     } catch {}
-    try {
-      await navigator.clipboard.writeText(promptText);
+    const cpPolish = await copyTextReliably(promptText);
+    if (cpPolish.ok) {
       setStatus(`润色上下文包已生成 (${pkt.packet_path})，完整调度指令已复制至剪贴板，粘贴给对话智能体即可自动回写！`, "ok");
-    } catch {
-      setStatus(`润色上下文包已生成：${pkt.packet_path}`, "ok");
+    } else {
+      setStatus(`润色上下文包已生成：${pkt.packet_path}`, "warn");
     }
   } catch (err: any) {
     setStatus(`构建润色上下文失败：${err.message}`, "err");
@@ -2285,19 +2331,60 @@ function wireEvents() {
       box.innerHTML = `
         <div><strong>✅ PDF 导出成功</strong>（${escHtml(pl + cl)} · ${res.page_count} 页 · ${kb} KB · 粗体词汇 ${st.bold_vocab_hits ?? 0} 处 · 数学/参数底纹 ${st.math_unit_hits ?? 0} 处${escHtml(autoNote)}）</div>
         ${warnHtml}
-        <div class="mono" style="word-break:break-all;">${escHtml(res.pdf_path)}</div>
+        <input type="text" id="pdfPathDisplay" class="mono" readonly value="${escHtml(res.pdf_path)}" style="width:100%;font-size:11px;padding:4px 8px;" title="点击自动全选路径" />
         <div class="row">
           <button type="button" id="btnCopyPdfPath">📋 复制 PDF 路径</button>
+          <button type="button" id="btnCopyPdfFile" title="复制 PDF 文件本体到剪贴板，可直接 Ctrl+V 粘贴到微信或文件夹">📄 复制 PDF 文件</button>
+          <button type="button" id="btnRevealPdf" title="在系统文件管理器中定位该 PDF">📂 打开文件夹</button>
           ${res.pdf_base64 ? `<button type="button" id="btnDownloadPdf" class="primary">⬇️ 下载 PDF</button>` : `<span class="v-meta">（文件较大已直接落盘至上述路径）</span>`}
         </div>
       `;
       box.classList.add("open");
+      const pathInput = document.getElementById("pdfPathDisplay") as HTMLInputElement | null;
+      if (pathInput) {
+        pathInput.onclick = () => {
+          pathInput.focus();
+          pathInput.select();
+        };
+      }
       $("btnCopyPdfPath").onclick = async () => {
+        const btn = $("btnCopyPdfPath");
+        const cp = await copyTextReliably(res.pdf_path || "");
+        if (cp.ok) {
+          flashBtnLabel(btn, "✅ 已复制路径");
+          setStatus(`已复制 PDF 本地路径（${cp.method}）。`, "ok");
+        } else {
+          if (pathInput) {
+            pathInput.focus();
+            pathInput.select();
+          }
+          setStatus("自动复制受限，已全选上方路径，请按 Ctrl+C 复制。", "warn");
+        }
+      };
+      $("btnCopyPdfFile").onclick = async () => {
+        const btn = $("btnCopyPdfFile");
         try {
-          await navigator.clipboard.writeText(res.pdf_path || "");
-          setStatus("已复制 PDF 本地路径。", "ok");
-        } catch {
-          setStatus(`PDF 路径：${res.pdf_path}`, "ok");
+          const r = await callTool("app_copy_to_clipboard", { file_path: res.pdf_path || "" });
+          if (r?.ok) {
+            flashBtnLabel(btn, "✅ 已复制文件");
+            setStatus("已复制 PDF 文件到系统剪贴板，可直接 Ctrl+V 粘贴到微信或文件夹。", "ok");
+          } else {
+            setStatus(`复制 PDF 文件未就绪：${r?.detail || r?.error || "不支持"}`, "warn");
+          }
+        } catch (err: any) {
+          setStatus(`复制 PDF 文件失败：${err?.message || err}`, "err");
+        }
+      };
+      $("btnRevealPdf").onclick = async () => {
+        try {
+          const r = await callTool("app_reveal_export_file", { file_path: res.pdf_path || "" });
+          if (r?.ok) {
+            setStatus("已在文件管理器中定位导出的 PDF。", "ok");
+          } else {
+            setStatus(`打开文件夹不可用：${r?.error || "not_available"}`, "warn");
+          }
+        } catch (err: any) {
+          setStatus(`打开文件夹失败：${err?.message || err}`, "err");
         }
       };
       if (res.pdf_base64) {
@@ -2310,8 +2397,11 @@ function wireEvents() {
           const a = document.createElement("a");
           a.href = url;
           a.download = res.filename || `${curDeckId}_${mode}.pdf`;
+          a.rel = "noopener";
+          document.body.appendChild(a);
           a.click();
-          URL.revokeObjectURL(url);
+          a.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 4000);
         };
         $("btnDownloadPdf").onclick = triggerDl;
       }
@@ -2815,7 +2905,7 @@ async function boot() {
   if (!isLocalFacade) {
     try {
       const app = new App(
-        { name: "Prepare for Speech", version: "0.2.0-beta.2" },
+        { name: "Prepare for Speech", version: "0.2.0-beta.3" },
         { availableDisplayModes: ["inline", "fullscreen"] },
         { autoResize: false }
       );

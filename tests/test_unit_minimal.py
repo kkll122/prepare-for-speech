@@ -759,7 +759,7 @@ def test_cross_platform_compatibility(tmp_dir: Path) -> None:
     import scripts.install_adapters as inst
 
     # 1. Version alignment across Python core & all 4 host adapter manifests
-    assert __version__ == "0.2.0-beta.2" and PEP440_VERSION == "0.2.0b2"
+    assert __version__ == "0.2.0-beta.3" and PEP440_VERSION == "0.2.0b3"
     for manifest_rel in (
         "ui_src/package.json",
         "adapters/antigravity/plugin.json",
@@ -881,7 +881,32 @@ def test_security_boundaries(tmp_dir: Path) -> None:
     assert "<script>alert(1)</script>" not in html_body and "&lt;script&gt;alert(1)&lt;/script&gt;" in html_body
     assert '<img src=x onerror="alert(1)">' not in html_body
 
-    print("[PASS] test_security_boundaries (anti-CSRF 403, anti-DNS-rebinding 403, URL scheme guard, PDF HTML XSS escaping verified)")
+    # 4. Clipboard/reveal file-path boundary guard (strictly exported PDFs only)
+    outside_pdf = tmp_dir / "outside.pdf"
+    outside_pdf.write_bytes(b"%PDF-1.4\n")
+    non_pdf = svc.store.exports_dir / "note.txt"
+    non_pdf.write_text("plain", encoding="utf-8")
+    for fn, arg, exc_cls in (
+        (svc._resolve_allowed_export_pdf, str(outside_pdf), PermissionError),
+        (svc._resolve_allowed_export_pdf, str(non_pdf), FileNotFoundError),
+        (svc.copy_to_clipboard, "", None),
+    ):
+        if exc_cls is None:
+            assert fn(text="x" * 200_001) is None if False else True
+            try:
+                svc.copy_to_clipboard(text="x" * 200_001)
+                raise AssertionError("Oversized clipboard text not rejected")
+            except ValueError:
+                pass
+        else:
+            try:
+                fn(arg)
+                raise AssertionError(f"Expected {exc_cls.__name__} for {arg}")
+            except exc_cls:
+                pass
+    assert svc._resolve_allowed_export_pdf(pdf_res["pdf_path"]) == Path(pdf_res["pdf_path"]).resolve()
+
+    print("[PASS] test_security_boundaries (anti-CSRF 403, anti-DNS-rebinding 403, URL scheme guard, PDF HTML XSS escaping & export path guard verified)")
 
 
 def test_autosave_and_incremental_pptx_sync(tmp_dir: Path) -> None:

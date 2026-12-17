@@ -1,6 +1,6 @@
 {
   "name": "prepare-for-speech",
-  "version": "0.2.0-beta.2",
+  "version": "0.2.0-beta.3",
   "description": "Prepare for Speech: hard-parse PPTX decks, draft/polish bilingual speeches via updatable trans model cards, separate pluggable lexicons, and rehearse with multi-backend TTS in ZCode's side panel.",
   "description_i18n": {
     "en": "Prepare for Speech: deterministic PPTX hard-parsing, bilingual auto-routing, updatable trans model cards, ±1 image + ±5 text polish, separated lexicons, multi-backend TTS fallbacks, and Advanced DIY Mode.",

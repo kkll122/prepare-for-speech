@@ -2,6 +2,19 @@
 
 All notable changes to `prepare-for-speech` are documented in this file.
 
+## [0.2.0-beta.3] - 2026-12-17
+
+Layout ergonomics and sandbox-safe PDF clipboard/file-handling update (`PEP 440: 0.2.0b3`, `SemVer: 0.2.0-beta.3`).
+
+### UI Layout & Alignment
+- **Full-Viewport 2×2 Bento Workspace (`ui_src/index.html`)**: On wide screens (`≥1120px`), unified the slide preview, bilingual script editor, TTS shadowing console, and vocabulary panel into a single `workspace-grid` (`44% : 56%` columns, `60% : 40%` viewport-scaled rows with safe `clamp` bounds), eliminating large bottom whitespace and keeping vertical/horizontal seams aligned across all 4 cards.
+- **Pixel-Aligned EN/ZH Script Panes (CSS `subgrid`)**: Removed rigid `260px` / `36vh` caps on the script reader and slide preview, synchronized left/right editor header heights via CSS `subgrid`, moved the keyboard shortcut footer neatly beneath `.editors`, and widened deck/slide/language selectors to stop label truncation.
+- **Evenly Distributed Toolbars & Equal-Height Vocab Cards**: Stretched the 5 vocabulary tabs evenly across the full strip, aligned action buttons inside each vocabulary card via `margin-top: auto`, balanced TTS console rows edge-to-edge, fixed narrow-pane (`520px`) editor stacking overlap, and compacted the `<600px` topbar to avoid orphan wrapping.
+
+### Sandbox-Safe PDF Copy & Reveal
+- **3-Tier Reliable Clipboard Copy (`ui_src/app.ts`, `server/studio_service.py`)**: Replaced bare `navigator.clipboard.writeText` calls (which sandboxed MCP App iframes can block) with `copyTextReliably`: `Clipboard API` → hidden `textarea` + `execCommand('copy')` → native OS fallback via new app-only `app_copy_to_clipboard` (Windows `ctypes` `CF_UNICODETEXT` / macOS `pbcopy` / Linux `wl-copy`, `xclip`, `xsel`).
+- **Enhanced PDF Export Result Bar**: Added a click-to-select readonly path box, tactile button confirmation (`✅ 已复制路径`), **`📄 复制 PDF 文件`** (Windows `CF_HDROP` / macOS `POSIX file` / Linux `text/uri-list` for direct `Ctrl+V` into chat or Explorer), **`📂 打开文件夹`** (`app_reveal_export_file`), and delayed Blob URL revocation on download. Strictly restricts file clipboard/reveal operations to `.pdf` files inside `exports/` or exported in the current session.
+
 ## [0.2.0-beta.2] - 2026-12-13
 
 Incremental update introducing 5-minute automatic persistence (scripts + unfamiliar/familiar vocabulary), lightweight external `.pptx` change detection, non-intrusive bottom-right update prompts, and lossless incremental slide syncing (`PEP 440: 0.2.0b2`, `SemVer: 0.2.0-beta.2`).
